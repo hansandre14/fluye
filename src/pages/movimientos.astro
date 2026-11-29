@@ -3,6 +3,7 @@ import FinanceLayout from '../layouts/FinanceLayout.astro';
 import FinanceNotice from '../components/FinanceNotice.astro';
 import MovementDialog from '../components/MovementDialog.astro';
 import DeleteButton from '../components/DeleteButton.astro';
+import SkeletonScreen from '../components/SkeletonScreen.astro';
 import { currentUser } from '../server/auth.js';
 import { financeReturn, privacyMode } from '../server/finance-http.js';
 import { listMovements, movementById, readFilters, undoRemaining } from '../server/movements.js';
@@ -29,6 +30,7 @@ function withParam(key, value) {
   return next.pathname + next.search;
 }
 const exportUrl = '/api/movimientos/exportar' + current.search;
+const exportExcelUrl = '/api/movimientos/exportar' + current.search + (current.search ? '&' : '?') + 'formato=excel';
 const hasFilters = Object.values(filters).some(Boolean);
 const pageNumbers = Array.from({ length: Math.min(3, pages) }, (_, index) => Math.min(Math.max(1, page - 1), Math.max(1, pages - 2)) + index);
 const editId = params.get('editar');
@@ -41,6 +43,20 @@ const subtitle = t(subtitleKey, subtitleParams);
 const countParams = { from: offset + 1, to: offset + rows.length, total };
 const countKey = total === 1 ? 'history.countOne' : 'history.count';
 const countLabel = t(countKey, countParams);
+
+function detectMovementMethod(note = '', concept = '') {
+  const text = `${note} ${concept}`.toLowerCase();
+  if (text.includes('comando de voz') || text.includes('[voz]') || text.includes('dictado por voz')) {
+    return { key: null, label: '🎙️ Voz', cls: 'method-voice' };
+  }
+  if (text.includes('yape') || text.includes('plin')) {
+    return { key: null, label: '📱 Yape / Recibo', cls: 'method-receipt' };
+  }
+  if (text.includes('escanead') || text.includes('ocr') || text.includes('comprobante') || text.includes('boleta') || text.includes('recibo')) {
+    return { key: null, label: '📷 Recibo / Foto', cls: 'method-receipt' };
+  }
+  return { key: 'history.manual', label: t('history.manual'), cls: '' };
+}
 ---
 <FinanceLayout title={t('history.title')} titleKey="history.title" {subtitle} {subtitleKey} {subtitleParams} {user} {account} {hidden} page="/movimientos" {returnTo}>
   <FinanceNotice code={params.get('aviso')} {undoId} {undoMs} {returnTo} />
@@ -86,6 +102,7 @@ const countLabel = t(countKey, countParams);
       <button type="submit" class="finance-pill filter-submit-btn" data-i18n="history.filter">{t('history.filter')}</button>
     </form>
     <div class="history-actions">
+      {!hidden && !error && <a class="finance-pill export-excel-btn" href={exportExcelUrl}>📊 Reporte Excel (.xls)</a>}
       {!hidden && !error && <a class="finance-pill" href={exportUrl} data-i18n="history.export">{t('history.export')}</a>}
       <button class="primary-button" type="button" data-open-dialog="movement-dialog" data-i18n="history.new">{t('history.new')}</button>
     </div>
@@ -93,14 +110,18 @@ const countLabel = t(countKey, countParams);
   {hasFilters && <div class="active-filters"><span data-i18n={error ? 'history.fixFilters' : 'history.appliedFilters'}>{t(error ? 'history.fixFilters' : 'history.appliedFilters')}</span><a class="finance-link" href={clearPath} data-i18n="history.clearFilters">{t('history.clearFilters')}</a></div>}
   {error && <p class="finance-error" role="alert" data-i18n="history.rangeError">{t('history.rangeError')}</p>}
   <section class="finance-card history-card" aria-label={t('history.history')} data-i18n-aria-label="history.history">
-    {rows.length ? <div class="table-scroll" tabindex="0" aria-label={t('history.scrollTable')} data-i18n-aria-label="history.scrollTable">
+    <SkeletonScreen variant="table" rows={6} />
+    {rows.length ? <div class="table-scroll" tabindex="0" aria-label={t('history.scrollTable')} data-i18n-aria-label="history.scrollTable" data-skeleton-content>
       <table class="history-table">
         <thead><tr><th scope="col" data-i18n="history.date">{t('history.date')}</th><th scope="col" data-i18n="history.concept">{t('history.concept')}</th><th scope="col" data-i18n="history.category">{t('history.category')}</th><th scope="col" data-i18n="history.method">{t('history.method')}</th><th scope="col" data-i18n="history.status">{t('history.status')}</th><th scope="col" data-i18n="history.amount">{t('history.amount')}</th><th scope="col" data-i18n="history.actions">{t('history.actions')}</th></tr></thead>
         <tbody data-history-tbody>{rows.map((row) => <tr data-history-row data-search-text={`${row.concept} ${row.category} ${row.note || ''} ${dateLabel(row.date)} ${(row.amount / 100).toFixed(2)}`}>
           <td>{dateLabel(row.date)}</td>
           <td><div class="table-concept"><span class="movement-initial" aria-hidden="true">{row.concept[0].toUpperCase()}</span><div><strong>{row.concept}</strong>{row.note && <small>{row.note}</small>}</div></div></td>
           <td><span class="table-chip" data-i18n={categoryKey(row.category)}>{t(categoryKey(row.category))}</span></td>
-          <td><span class="table-chip" data-i18n="history.manual">{t('history.manual')}</span></td>
+          <td>{(() => {
+            const m = detectMovementMethod(row.note, row.concept);
+            return <span class:list={['table-chip', m.cls]} data-i18n={m.key || undefined}>{m.label}</span>;
+          })()}</td>
           <td><span class="table-chip confirmed" data-i18n="history.confirmed">{t('history.confirmed')}</span></td>
           <td><strong class:list={['amount-text', { positive: row.kind === 'ingreso' }]}>{row.kind === 'ingreso' ? '+' : '−'} {soles(row.amount, hidden)}</strong></td>
           <td><div class="row-actions">

@@ -26,30 +26,8 @@ const isPro = account === 'profesional';
         <p data-i18n={subtitleKey} data-i18n-params={JSON.stringify(subtitleParams)}>{subtitleKey ? t(subtitleKey, subtitleParams) : subtitle}</p>
         <div class="regional-info"><span data-i18n="language.region">{t('language.region')}</span><time data-regional-clock>{formatRegionalNow()}</time></div>
       </div>
+
       <div class="finance-controls">
-        <LanguageSelector id="finance-language" /><ContrastToggle /><PwaInstall />
-        <button
-          type="button"
-          class="finance-pill theme-toggle-pill"
-          data-theme-toggle
-          aria-pressed="false"
-          aria-label={t('layout.themeLabel')} data-i18n-aria-label="layout.themeLabel"
-          title={t('layout.themeTitle')} data-i18n-title="layout.themeTitle"
-        >
-          <span data-theme-icon aria-hidden="true">🌙</span>
-          <span data-theme-label data-i18n="layout.dark">{t('layout.dark')}</span>
-        </button>
-        <button
-          type="button"
-          class="finance-pill audio-toggle-pill"
-          data-audio-toggle
-          aria-pressed="true"
-          aria-label={t('layout.audioLabel')} data-i18n-aria-label="layout.audioLabel"
-          title={t('layout.audioTitle')} data-i18n-title="layout.audioTitle"
-        >
-          <span data-audio-icon aria-hidden="true">🔊</span>
-          <span data-audio-label data-i18n="layout.sound">{t('layout.sound')}</span>
-        </button>
         <form method="post" action="/api/preferencias">
           <input type="hidden" name="action" value="privacy" />
           <input type="hidden" name="hidden" value={hidden ? '0' : '1'} />
@@ -59,10 +37,88 @@ const isPro = account === 'profesional';
             <span data-i18n={hidden ? 'layout.showAmounts' : 'layout.hideAmounts'}>{t(hidden ? 'layout.showAmounts' : 'layout.hideAmounts')}</span>
           </button>
         </form>
+
         <nav class="account-switch" aria-label={t('layout.accountType')} data-i18n-aria-label="layout.accountType">
           {Object.entries(ACCOUNTS).map(([key, label]) => <a href={page + '?cuenta=' + key} aria-current={key === account ? 'page' : undefined}><span data-i18n={'accounts.' + key}>{t('accounts.' + key)}</span></a>)}
         </nav>
-        <span class="finance-avatar" title={user.name} aria-label={user.name}>{initials}</span>
+
+        <details class="profile-dropdown" data-profile-dropdown>
+          <summary class="profile-avatar-trigger" aria-label={`Menú de perfil y ajustes de ${user.name}`} title={user.name}>
+            <span class="finance-avatar" aria-hidden="true">{initials}</span>
+            <span class="profile-trigger-caret" aria-hidden="true">▾</span>
+          </summary>
+
+          <div class="profile-dropdown-menu" role="region" aria-label="Menú de usuario y preferencias">
+            <div class="profile-user-header">
+              <span class="finance-avatar profile-menu-avatar" aria-hidden="true">{initials}</span>
+              <div class="profile-user-meta">
+                <strong>{user.name}</strong>
+                <small>{user.email}</small>
+              </div>
+            </div>
+
+            <div class="profile-menu-section">
+              <span class="profile-section-title">Apariencia y Sonido</span>
+              <div class="profile-quick-toggles">
+                <button
+                  type="button"
+                  class="profile-menu-item"
+                  data-theme-toggle
+                  aria-pressed="false"
+                  aria-label={t('layout.themeLabel')} data-i18n-aria-label="layout.themeLabel"
+                  title={t('layout.themeTitle')} data-i18n-title="layout.themeTitle"
+                >
+                  <span data-theme-icon aria-hidden="true">🌙</span>
+                  <span data-theme-label data-i18n="layout.dark">{t('layout.dark')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="profile-menu-item"
+                  data-audio-toggle
+                  aria-pressed="true"
+                  aria-label={t('layout.audioLabel')} data-i18n-aria-label="layout.audioLabel"
+                  title={t('layout.audioTitle')} data-i18n-title="layout.audioTitle"
+                >
+                  <span data-audio-icon aria-hidden="true">🔊</span>
+                  <span data-audio-label data-i18n="layout.sound">{t('layout.sound')}</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="profile-menu-section">
+              <span class="profile-section-title">Idioma y Accesibilidad</span>
+              <div class="profile-accessibility-stack">
+                <LanguageSelector id="finance-language" />
+                <ContrastToggle />
+              </div>
+            </div>
+
+            <div class="profile-menu-section">
+              <span class="profile-section-title">Aplicación y Herramientas</span>
+              <div class="profile-tools-stack">
+                {!hidden && (
+                  <a class="profile-menu-item" href={'/api/movimientos/exportar?cuenta=' + account}>
+                    <span aria-hidden="true">⬇</span>
+                    <span data-i18n="history.export">{t('history.export')}</span>
+                  </a>
+                )}
+                <div class="profile-pwa-wrap">
+                  <PwaInstall />
+                </div>
+              </div>
+            </div>
+
+            <div class="profile-menu-footer">
+              <form action="/api/auth/logout" method="post">
+                <button type="submit" class="profile-logout-btn">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                  <span data-i18n="layout.logout">{t('layout.logout')}</span>
+                </button>
+              </form>
+            </div>
+          </div>
+        </details>
       </div>
     </header>
     <main id="finance-main" tabindex="-1"><slot /></main>
@@ -70,7 +126,6 @@ const isPro = account === 'profesional';
       <a href={'/dashboard' + accountQuery} aria-current={page === '/dashboard' ? 'page' : undefined}><span data-i18n="layout.home">{t('layout.home')}</span></a>
       <a href={'/registro' + accountQuery} aria-current={page === '/registro' ? 'page' : undefined}><span data-i18n="layout.register">{t('layout.register')}</span></a>
       <a href={'/movimientos' + accountQuery} aria-current={page === '/movimientos' ? 'page' : undefined}><span data-i18n="layout.movements">{t('layout.movements')}</span></a>
-      <form action="/api/auth/logout" method="post"><button type="submit"><span data-i18n="layout.logout">{t('layout.logout')}</span></button></form>
     </nav>
   </div>
   <script>import '../scripts/finance.js';</script>

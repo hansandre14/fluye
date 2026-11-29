@@ -7,13 +7,15 @@
     "node": ">=24.0.0"
   },
   "scripts": {
-    "dev": "astro dev --host 127.0.0.1",
+    "dev": "astro dev --host 0.0.0.0",
+    "tunnel": "npx --yes cloudflared tunnel --url http://127.0.0.1:4321",
     "build": "astro build",
     "start": "node ./dist/server/entry.mjs",
     "preverify": "npm run build",
     "verify": "node ./scripts/verify.mjs",
     "verify:i18n": "node scripts/verify-i18n.mjs",
-    "verify:pwa": "node --test scripts/verify-pwa.mjs"
+    "verify:pwa": "node --test scripts/verify-pwa.mjs",
+    "verify:ocr": "node --test scripts/verify-ocr.mjs"
   },
   "dependencies": {
     "@astrojs/node": "^10.0.0",

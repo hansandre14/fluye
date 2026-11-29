@@ -12,7 +12,27 @@ export const validEmail = (email) => email.length <= 254 && /^[^\s@]+@[^\s@]+\.[
 export function json(data, status = 200, headers = {}) {
   return Response.json(data, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 }
-export function sameOrigin(request, url) { return request.headers.get('origin') === url.origin; }
+export function sameOrigin(request, url) {
+  const originHeader = request.headers.get('origin');
+  if (!originHeader) return false;
+  if (originHeader === url.origin) return true;
+  try {
+    const parsedOrigin = new URL(originHeader);
+    const forwardedHost = (request.headers.get('x-forwarded-host') || request.headers.get('host') || '').split(',')[0].trim();
+    let forwardedProto = (request.headers.get('x-forwarded-proto') || '').split(',')[0].trim();
+    if (!forwardedProto) {
+      const cfVisitor = request.headers.get('cf-visitor');
+      if (cfVisitor && cfVisitor.includes('https')) forwardedProto = 'https';
+    }
+    if (!forwardedProto) {
+      forwardedProto = url.protocol.replace(':', '');
+    }
+    if (!forwardedHost) return false;
+    return parsedOrigin.host === forwardedHost && (parsedOrigin.protocol === `${forwardedProto}:` || parsedOrigin.protocol === 'https:');
+  } catch {
+    return false;
+  }
+}
 
 export async function createUser({ name, email, password }) {
   const user = { id: randomUUID(), name, email };

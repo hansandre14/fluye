@@ -1,0 +1,6 @@
+---
+import { currentUser } from '../../server/auth.js';
+Astro.response.headers.set('Cache-Control', 'no-store');
+if (Astro.locals.user ?? await currentUser(Astro)) return Astro.redirect('/dashboard');
+return Astro.redirect('/');
+---

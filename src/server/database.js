@@ -31,12 +31,14 @@ async function detectWorkingProfile() {
       user: env.FLUYE_MYSQL_USER || 'root',
       password: env.FLUYE_MYSQL_PASSWORD ?? '74042894',
     },
-    // 2. Configuración de tu compañero (Puerto 3306, root, sin contraseña)
+    // 2. Configuración de tu compañero o docente (Puertos 3306, 3308 y 3307)
     { host: '127.0.0.1', port: 3306, user: 'root', password: '' },
-    // 3. Combinaciones alternativas de respaldo
+    { host: '127.0.0.1', port: 3308, user: 'root', password: '' },
+    { host: '127.0.0.1', port: 3308, user: 'root', password: '74042894' },
     { host: '127.0.0.1', port: 3307, user: 'root', password: '' },
     { host: '127.0.0.1', port: 3306, user: 'root', password: '74042894' },
     { host: '127.0.0.1', port: 3306, user: 'root', password: 'root' },
+    { host: '127.0.0.1', port: 3308, user: 'root', password: 'root' },
   ];
 
   for (const candidate of candidates) {
@@ -138,11 +140,11 @@ function buildExtensiveSeedMovements() {
   let seq = 1;
   const makeId = (prefix, n) => `${prefix}-4444-4555-8666-${String(n).padStart(12, '0')}`;
 
-  // 1. 102 movimientos Cuenta Personal (222184@unamba.edu.pe)
-  for (let i = 0; i < 102; i++) {
+  // 1. 260 movimientos Cuenta Personal (222184@unamba.edu.pe)
+  for (let i = 0; i < 260; i++) {
     const tpl = personalTemplates[i % personalTemplates.length];
     const date = dates[i % dates.length];
-    const variation = (i % 5) * 150;
+    const variation = (i % 7) * 120;
     rows.push({
       id: makeId('41111111', seq++),
       user_id: userUni,
@@ -157,11 +159,11 @@ function buildExtensiveSeedMovements() {
     });
   }
 
-  // 2. 102 movimientos Cuenta Profesional (222184@unamba.edu.pe)
-  for (let i = 0; i < 102; i++) {
+  // 2. 260 movimientos Cuenta Profesional (222184@unamba.edu.pe)
+  for (let i = 0; i < 260; i++) {
     const tpl = proTemplates[i % proTemplates.length];
     const date = dates[(i + 3) % dates.length];
-    const variation = (i % 4) * 250;
+    const variation = (i % 6) * 200;
     rows.push({
       id: makeId('42222222', seq++),
       user_id: userUni,
@@ -176,11 +178,11 @@ function buildExtensiveSeedMovements() {
     });
   }
 
-  // 3. 102 movimientos Cuenta Personal (hperezsequeiros@gmail.com)
-  for (let i = 0; i < 102; i++) {
+  // 3. 260 movimientos Cuenta Personal (hperezsequeiros@gmail.com)
+  for (let i = 0; i < 260; i++) {
     const tpl = personalTemplates[i % personalTemplates.length];
     const date = dates[(i + 6) % dates.length];
-    const variation = (i % 5) * 150;
+    const variation = (i % 7) * 120;
     rows.push({
       id: makeId('43333333', seq++),
       user_id: userPersonal,
@@ -195,11 +197,11 @@ function buildExtensiveSeedMovements() {
     });
   }
 
-  // 4. 102 movimientos Cuenta Profesional (hperezsequeiros@gmail.com)
-  for (let i = 0; i < 102; i++) {
+  // 4. 260 movimientos Cuenta Profesional (hperezsequeiros@gmail.com)
+  for (let i = 0; i < 260; i++) {
     const tpl = proTemplates[i % proTemplates.length];
     const date = dates[(i + 9) % dates.length];
-    const variation = (i % 4) * 250;
+    const variation = (i % 6) * 200;
     rows.push({
       id: makeId('44444444', seq++),
       user_id: userPersonal,
@@ -252,7 +254,7 @@ async function importLegacyAndBackup(pool, config) {
     await pool.execute('INSERT IGNORE INTO daily_limits (user_id, account, amount) VALUES (?, ?, ?)', [secondUserId, 'profesional', 35000]);
 
     const [[movCount]] = await pool.query('SELECT COUNT(*) AS total FROM movements');
-    if (Number(movCount?.total || 0) < 400) {
+    if (Number(movCount?.total || 0) < 1000) {
       const seedMovements = buildExtensiveSeedMovements();
       for (const m of seedMovements) {
         await pool.execute(

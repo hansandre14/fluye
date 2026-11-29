@@ -22,5 +22,9 @@
 }
 @media (display-mode: standalone) {
   html { overscroll-behavior-y: none; }
-  [data-pwa-install] { display: none !important; }
+  [data-pwa-install],
+  [data-pwa-install-link],
+  .profile-pwa-wrap {
+    display: none !important;
+  }
 }

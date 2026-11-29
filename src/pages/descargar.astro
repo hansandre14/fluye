@@ -1,0 +1,235 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Brand from '../components/Brand.astro';
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+const appOrigin = Astro.url.origin;
+---
+<BaseLayout title="Instalar Fluye · Aplicación Móvil">
+  <main id="main-content" tabindex="-1" class="install-shell">
+    <header class="install-topbar">
+      <Brand />
+      <div class="install-top-actions">
+        <a class="finance-pill" href="/dashboard">Ir a mi panel</a>
+      </div>
+    </header>
+
+    <section class="install-card">
+      <div class="install-app-head">
+        <img class="install-app-icon" src="/icons/fluye-192.png" alt="Ícono de Fluye" width="84" height="84" />
+        <div class="install-app-meta">
+          <span class="install-badge">Aplicación oficial</span>
+          <h1>Fluye</h1>
+          <p class="install-subtitle">Control financiero personal y profesional · Escáner de recibos · Dictado por voz</p>
+        </div>
+      </div>
+
+      <div class="install-actions">
+        <button type="button" class="primary-button install-cta-btn" data-install-app>
+          Instalar aplicación
+        </button>
+      </div>
+
+      <div class="install-progress-box" data-install-progress hidden>
+        <div class="install-progress-head">
+          <strong data-install-stage>Preparando instalación…</strong>
+          <span data-install-percent>0%</span>
+        </div>
+        <div class="install-progress-track">
+          <div class="install-progress-fill" data-install-bar style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="install-guide" data-install-guide hidden>
+        <p><strong>En Android (Chrome):</strong> Toca el menú <code>⋮</code> del navegador y elige <strong>«Instalar aplicación»</strong>.</p>
+        <p><strong>En iPhone / iPad (Safari):</strong> Toca <strong>Compartir</strong> y selecciona <strong>«Añadir a pantalla de inicio»</strong>.</p>
+      </div>
+
+      <aside class="install-desktop-qr" aria-label="Abrir en celular">
+        <div class="install-qr-box">
+          <img
+            src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=8&data=${encodeURIComponent(appOrigin)}`}
+            alt="Código QR para abrir Fluye en tu celular"
+            width="160"
+            height="160"
+          />
+        </div>
+        <div>
+          <strong>¿Quieres abrirla en tu celular?</strong>
+          <p>Escanea este código QR con la cámara de tu teléfono para instalar Fluye directamente en tu pantalla de inicio.</p>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <script>
+    const installBtn = document.querySelector('[data-install-app]');
+    const progressBox = document.querySelector('[data-install-progress]');
+    const stageEl = document.querySelector('[data-install-stage]');
+    const percentEl = document.querySelector('[data-install-percent]');
+    const barEl = document.querySelector('[data-install-bar]');
+    const guideEl = document.querySelector('[data-install-guide]');
+
+    let running = false;
+
+    installBtn?.addEventListener('click', async () => {
+      if (running) return;
+      running = true;
+
+      const deferred = window.__fluyeDeferredPrompt;
+      if (deferred) {
+        try {
+          await deferred.prompt();
+          const choice = await deferred.userChoice;
+          window.__fluyeDeferredPrompt = null;
+          if (choice?.outcome === 'accepted') {
+            if (progressBox) progressBox.hidden = false;
+            if (stageEl) stageEl.textContent = '✓ Fluye instalada correctamente';
+            if (percentEl) percentEl.textContent = '100%';
+            if (barEl instanceof HTMLElement) barEl.style.width = '100%';
+            running = false;
+            return;
+          }
+        } catch {}
+      }
+
+      if (progressBox) progressBox.hidden = false;
+      for (const pct of [35, 75, 100]) {
+        if (percentEl) percentEl.textContent = `${pct}%`;
+        if (barEl instanceof HTMLElement) barEl.style.width = `${pct}%`;
+        await new Promise((r) => window.setTimeout(r, 220));
+      }
+      if (stageEl) stageEl.textContent = 'Completa la instalación desde tu navegador';
+      if (guideEl) guideEl.hidden = false;
+      running = false;
+    });
+  </script>
+</BaseLayout>
+
+<style>
+  .install-shell {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 28px 20px 64px;
+    display: grid;
+    gap: 22px;
+  }
+  .install-topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .install-card {
+    background: var(--surface, #fff);
+    border: 1px solid var(--border, #dbe2dd);
+    border-radius: 24px;
+    padding: 28px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+    display: grid;
+    gap: 20px;
+  }
+  :global(html[data-theme="dark"]) .install-card {
+    background: #131c2b;
+    border-color: #273549;
+  }
+  .install-app-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    align-items: center;
+  }
+  .install-app-icon {
+    border-radius: 20px;
+    box-shadow: 0 10px 24px rgba(15, 118, 110, 0.22);
+    flex-shrink: 0;
+  }
+  .install-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.14);
+    color: #0f766e;
+    font-size: 12px;
+    font-weight: 800;
+  }
+  :global(html[data-theme="dark"]) .install-badge {
+    color: #5eead4;
+  }
+  .install-app-meta h1 {
+    margin: 6px 0 4px;
+    font-size: 28px;
+    line-height: 1.15;
+  }
+  .install-subtitle {
+    margin: 0;
+    opacity: 0.82;
+    font-size: 14.5px;
+  }
+  .install-cta-btn {
+    min-height: 48px;
+    padding: 0 26px;
+    font-size: 15.5px;
+  }
+  .install-progress-box {
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: rgba(15, 118, 110, 0.08);
+    border: 1px solid rgba(15, 118, 110, 0.24);
+    display: grid;
+    gap: 8px;
+  }
+  .install-progress-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 14px;
+  }
+  .install-progress-track {
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.25);
+    overflow: hidden;
+  }
+  .install-progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #0f766e, #10b981);
+    transition: width 220ms ease;
+  }
+  .install-guide {
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: rgba(59, 130, 246, 0.08);
+    border: 1px solid rgba(59, 130, 246, 0.25);
+    display: grid;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .install-guide p {
+    margin: 0;
+  }
+  .install-desktop-qr {
+    display: none;
+  }
+  @media (min-width: 781px) {
+    .install-desktop-qr {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding-top: 18px;
+      border-top: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    .install-qr-box {
+      padding: 8px;
+      border-radius: 14px;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      flex-shrink: 0;
+    }
+    .install-desktop-qr p {
+      margin: 4px 0 0;
+      font-size: 13.5px;
+      opacity: 0.82;
+    }
+  }
+</style>

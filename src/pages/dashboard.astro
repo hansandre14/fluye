@@ -2,6 +2,7 @@
 import FinanceLayout from '../layouts/FinanceLayout.astro';
 import FinanceNotice from '../components/FinanceNotice.astro';
 import MovementDialog from '../components/MovementDialog.astro';
+import SkeletonScreen from '../components/SkeletonScreen.astro';
 import { currentUser } from '../server/auth.js';
 import { privacyMode } from '../server/finance-http.js';
 import { dashboardData } from '../server/movements.js';
@@ -22,6 +23,14 @@ const over = data.todaySpent > data.limit;
 const firstName = user.name.trim().split(/\s+/)[0];
 const returnTo = '/dashboard?cuenta=' + account;
 const netMonthResult = data.income - data.expenses;
+const proMarginPct = data.income > 0 ? Math.round(((data.income - data.expenses) / data.income) * 1000) / 10 : 0;
+const proExpenseRatioPct = data.income > 0 ? Math.min(100, Math.round((data.expenses / data.income) * 1000) / 10) : 0;
+const proNetBarPct = data.income > 0 ? Math.max(8, Math.min(100, Math.round((Math.max(0, netMonthResult) / data.income) * 100))) : 15;
+const proExpBarPct = data.income > 0 ? Math.max(8, Math.min(100, Math.round((data.expenses / data.income) * 100))) : 15;
+const proAvgTicket = data.recent.length > 0
+  ? Math.round(data.recent.reduce((acc, r) => acc + Number(r.amount || 0), 0) / data.recent.length)
+  : 0;
+const totalGroupExpenses = Math.max(1, data.groups.reduce((acc, g) => acc + Number(g.amount || 0), 0));
 const metrics = [
   {
     labelKey: isPro ? 'dashboard.businessResult' : 'dashboard.totalBalance',
@@ -55,7 +64,8 @@ const quickTemplates = isPro
 ---
 <FinanceLayout title={t(titleKey, titleParams)} subtitle={t(subtitleKey, subtitleParams)} {titleKey} {titleParams} {subtitleKey} {subtitleParams} {user} {account} {hidden} page="/dashboard" {returnTo}>
   <FinanceNotice code={Astro.url.searchParams.get('aviso')} {returnTo} />
-  <div class="dashboard-grid">
+  <SkeletonScreen variant="dashboard" rows={5} />
+  <div class="dashboard-grid" data-skeleton-content>
     <div class="dashboard-column">
       <section class="finance-card spending-hero" aria-labelledby="spending-title">
         <div class="spending-top"><h2 id="spending-title" data-i18n={isPro ? 'dashboard.businessBudget' : 'dashboard.spendToday'}>{t(isPro ? 'dashboard.businessBudget' : 'dashboard.spendToday')}</h2>
@@ -96,10 +106,20 @@ const quickTemplates = isPro
       </section>
       <section class="finance-card quick-add">
         <h2 data-i18n="dashboard.whatToRecord">{t('dashboard.whatToRecord')}</h2>
-        <button type="button" class="quick-tile active-tile quick-manual" data-open-dialog="movement-dialog">
-          <span class="quick-icon" aria-hidden="true">+</span>
-          <span><strong data-i18n="dashboard.manualEntry">{t('dashboard.manualEntry')}</strong><small data-i18n={isPro ? 'dashboard.manualBusiness' : 'dashboard.manualPersonal'}>{t(isPro ? 'dashboard.manualBusiness' : 'dashboard.manualPersonal')}</small></span>
-        </button>
+        <div class="quick-capture-trio" role="group" aria-label="Modos de registro">
+          <button type="button" class="quick-tile active-tile quick-mode-btn" data-open-dialog="movement-dialog" data-capture-mode="voice">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+            <span><strong>Voz</strong><small>Dictar monto y gasto</small></span>
+          </button>
+          <button type="button" class="quick-tile quick-mode-btn" data-open-dialog="movement-dialog" data-capture-mode="receipt">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+            <span><strong>Recibo</strong><small>Escanear foto o boleta</small></span>
+          </button>
+          <button type="button" class="quick-tile quick-mode-btn" data-open-dialog="movement-dialog" data-capture-mode="manual">
+            <span class="quick-icon" aria-hidden="true">+</span>
+            <span><strong data-i18n="dashboard.manualEntry">{t('dashboard.manualEntry')}</strong><small data-i18n={isPro ? 'dashboard.manualBusiness' : 'dashboard.manualPersonal'}>{t(isPro ? 'dashboard.manualBusiness' : 'dashboard.manualPersonal')}</small></span>
+          </button>
+        </div>
         <div class="dashboard-quick-chips" aria-label={t('registro.quickTemplates')} data-i18n-aria-label="registro.quickTemplates">
           {quickTemplates.map((tpl) => (
             <button
@@ -118,6 +138,128 @@ const quickTemplates = isPro
       </section>
     </div>
   </div>
+
+  {isPro && (
+    <section class="pro-analytics-section" aria-label="Panel analítico ejecutivo de negocio">
+      <div class="pro-analytics-grid">
+        <article class="finance-card pro-chart-card">
+          <div class="card-heading">
+            <div>
+              <h2>📊 Flujo de Caja y Barras de Centros de Costo</h2>
+              <span>Comparativa visual de ingresos facturados vs. costos operativos del mes</span>
+            </div>
+            <span class="pro-kpi-badge">{proMarginPct >= 0 ? `Margen +${proMarginPct}%` : `Margen ${proMarginPct}%`}</span>
+          </div>
+
+          <div class="pro-vertical-bars" aria-label="Gráfico de columnas comparativo">
+            <div class="pro-vbar-col">
+              <strong class="pro-vbar-val">{soles(data.income, hidden)}</strong>
+              <div class="pro-vbar-track">
+                <div class="pro-vbar-fill pro-vbar-income" style="height: 100%"></div>
+              </div>
+              <span class="pro-vbar-label">Facturación / Ingresos</span>
+            </div>
+            <div class="pro-vbar-col">
+              <strong class="pro-vbar-val">{soles(data.expenses, hidden)}</strong>
+              <div class="pro-vbar-track">
+                <div class="pro-vbar-fill pro-vbar-expense" style={`height: ${proExpBarPct}%`}></div>
+              </div>
+              <span class="pro-vbar-label">Costos Operativos ({proExpenseRatioPct}%)</span>
+            </div>
+            <div class="pro-vbar-col">
+              <strong class="pro-vbar-val">{soles(netMonthResult, hidden)}</strong>
+              <div class="pro-vbar-track">
+                <div class="pro-vbar-fill pro-vbar-net" style={`height: ${proNetBarPct}%`}></div>
+              </div>
+              <span class="pro-vbar-label">Utilidad Neta ({proMarginPct}%)</span>
+            </div>
+          </div>
+
+          <div class="pro-hbars-list">
+            <strong class="pro-subchart-title">Distribución porcentual por centro de gasto operativo:</strong>
+            {data.groups.slice(0, 5).map(({ category, amount }, idx) => {
+              const pct = Math.max(4, Math.round((Number(amount) / totalGroupExpenses) * 100));
+              return (
+                <div class="pro-hbar-item">
+                  <div class="pro-hbar-meta">
+                    <span><i class={`pro-dot pro-dot-${idx}`}></i> <span data-i18n={categoryKey(category)}>{t(categoryKey(category))}</span></span>
+                    <strong>{soles(amount, hidden)} <small>({pct}%)</small></strong>
+                  </div>
+                  <div class="pro-hbar-track">
+                    <div class={`pro-hbar-fill pro-hbar-${idx}`} style={`width: ${pct}%`}></div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </article>
+
+        <article class="finance-card pro-table-card">
+          <div class="card-heading">
+            <div>
+              <h2>📋 Cuadro Ejecutivo de Indicadores (KPIs)</h2>
+              <span>Métricas financieras y contables de la cuenta profesional</span>
+            </div>
+            <a class="finance-pill pro-export-pill" href="/api/movimientos/exportar?cuenta=profesional&formato=excel">
+              📊 Descargar Reporte Excel
+            </a>
+          </div>
+
+          <div class="pro-kpi-matrix">
+            <div class="pro-kpi-box">
+              <span>Margen Operativo Neto</span>
+              <strong class={proMarginPct >= 20 ? 'positive' : ''}>{hidden ? '•••%' : `${proMarginPct}%`}</strong>
+              <small>{proMarginPct >= 20 ? '✓ Rentabilidad saludable' : 'En seguimiento operativo'}</small>
+            </div>
+            <div class="pro-kpi-box">
+              <span>Ratio de Costo Operativo</span>
+              <strong>{hidden ? '•••%' : `${proExpenseRatioPct}%`}</strong>
+              <small>Porcentaje de ingresos consumido</small>
+            </div>
+            <div class="pro-kpi-box">
+              <span>Ticket Promedio Comercial</span>
+              <strong>{soles(proAvgTicket, hidden)}</strong>
+              <small>Promedio por operación reciente</small>
+            </div>
+            <div class="pro-kpi-box">
+              <span>Liquidez Diaria Disponible</span>
+              <strong>{hidden ? '•••%' : `${remaining}%`}</strong>
+              <small>Tope diario: {soles(data.limit, hidden)}</small>
+            </div>
+          </div>
+
+          <table class="pro-summary-table" aria-label="Cuadro resumen por categoría profesional">
+            <thead>
+              <tr>
+                <th>Centro de Costo</th>
+                <th>Participación</th>
+                <th>Importe Mensual</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.groups.slice(0, 5).map(({ category, amount }) => {
+                const share = Math.round((Number(amount) / totalGroupExpenses) * 100);
+                return (
+                  <tr>
+                    <td><strong data-i18n={categoryKey(category)}>{t(categoryKey(category))}</strong></td>
+                    <td>
+                      <div class="pro-mini-bar-wrap">
+                        <div class="pro-mini-bar" style={`width: ${Math.max(8, share)}%`}></div>
+                        <span>{share}%</span>
+                      </div>
+                    </td>
+                    <td><strong>{soles(amount, hidden)}</strong></td>
+                    <td><span class="table-chip confirmed">{share > 45 ? 'Prioritario' : 'Controlado'}</span></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </article>
+      </div>
+    </section>
+  )}
   <MovementDialog userId={user.id} {account} {returnTo} />
   {!hidden && <dialog class="finance-dialog" id="limit-dialog" aria-labelledby="limit-title">
     <header class="dialog-heading"><div><h2 id="limit-title" data-i18n="dashboard.adjustDailyLimit">{t('dashboard.adjustDailyLimit')}</h2><p data-i18n={limitDescriptionKey}>{t(limitDescriptionKey)}</p></div><button class="dialog-x" type="button" aria-label={t('common.close')} data-i18n-aria-label="common.close" data-close-dialog>×</button></header>

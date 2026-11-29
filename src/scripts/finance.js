@@ -2,10 +2,21 @@ import { setText, translateMessage } from '../i18n/client.js';
 import { categoryKey } from '../i18n/index.js';
 import { cents } from '../lib/finance.js';
 import { triggerSignature } from '../lib/feedback/audioFeedback.js';
+import { scanReceiptFile } from '../lib/receiptOcr.js';
+import {
+  clearDraftOffline,
+  enqueueOfflineMovement,
+  flushPendingOfflineMovements,
+  getPendingOfflineMovements,
+  loadDraftOffline,
+  saveDraftOffline,
+} from '../lib/offlineStore.js';
 
 const entry = document.querySelector('[data-movement-form]');
 let checkEntry;
 let setMovementMode;
+let switchCapturePanel;
+
 if (entry instanceof HTMLFormElement) {
   const defaults = JSON.parse(entry.dataset.defaults);
   const categoriesByKind = entry.dataset.categories ? JSON.parse(entry.dataset.categories) : null;
@@ -23,6 +34,7 @@ if (entry instanceof HTMLFormElement) {
   const tipDateLabel = entry.querySelector('[data-tip-date-label]');
   const tipDate = entry.querySelector('[data-tip-date]');
   const hickContainer = entry.querySelector('[data-hick-chips]');
+  const container = entry.closest('#movement-dialog');
   let saveKey = action.value === 'editar' ? 'movement.saveChanges' : 'movement.saveMovement';
 
   const PREFERRED_POOLS = {
@@ -71,11 +83,23 @@ if (entry instanceof HTMLFormElement) {
 
   checkEntry = () => {
     const amountOkay = (cents(amount.value) ?? 0) > 0;
-    const complete = amountOkay && concept.value.trim() && category.value && date.value && date.validity.valid;
+    const conceptOkay = concept.value.trim().length >= 2;
+    if (amount.value.trim()) {
+      amount.setAttribute('aria-invalid', String(!amountOkay));
+    } else {
+      amount.removeAttribute('aria-invalid');
+    }
+    if (concept.value.trim()) {
+      concept.setAttribute('aria-invalid', String(!conceptOkay));
+    } else {
+      concept.removeAttribute('aria-invalid');
+    }
+    const complete = amountOkay && conceptOkay && category.value && date.value && date.validity.valid;
     submit.disabled = !complete || entry.getAttribute('aria-busy') === 'true';
     if (entry.getAttribute('aria-busy') === 'true') return;
     setText(submit, complete ? saveKey : (amountOkay ? 'movement.completeDetails' : 'movement.enterAmount'));
   };
+
   function updateChoices(preferSuggestion) {
     const history = defaults[account.value];
     const suggested = history.categories[kind.value];
@@ -99,6 +123,439 @@ if (entry instanceof HTMLFormElement) {
     renderHickChips(kind.value, suggested, category.value);
     checkEntry();
   }
+
+  function applySmartFill({ kindVal, amountVal, conceptVal, categoryVal, noteVal }) {
+    if (kindVal) {
+      const radio = entry.querySelector(`input[name="kind"][value="${kindVal}"]`);
+      if (radio) radio.checked = true;
+    }
+    updateChoices(false);
+    if (amountVal !== undefined) amount.value = amountVal;
+    if (conceptVal !== undefined) concept.value = conceptVal;
+    if (categoryVal) {
+      category.value = categoryVal;
+      setText(entry.querySelector('[data-tip-category]'), categoryKey(categoryVal));
+      renderHickChips(kind.value, defaults[account.value]?.categories?.[kind.value], categoryVal);
+    }
+    if (noteVal !== undefined) note.value = noteVal;
+    triggerSignature('progreso');
+    checkEntry();
+  }
+
+  // Selector de modo de captura (Voz | Recibo / Foto | Manual)
+  switchCapturePanel = (mode = 'manual') => {
+    if (!container) return;
+    for (const btn of container.querySelectorAll('[data-toggle-capture]')) {
+      const active = btn.getAttribute('data-toggle-capture') === mode;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-expanded', String(active && mode !== 'manual'));
+    }
+    for (const panel of container.querySelectorAll('[data-capture-panel]')) {
+      panel.hidden = panel.getAttribute('data-capture-panel') !== mode;
+    }
+  };
+
+  if (container) {
+    for (const btn of container.querySelectorAll('[data-toggle-capture]')) {
+      btn.addEventListener('click', () => {
+        const mode = btn.getAttribute('data-toggle-capture') || 'manual';
+        const panel = container.querySelector(`[data-capture-panel="${mode}"]`);
+        const isClosing = panel && !panel.hidden;
+        switchCapturePanel(isClosing ? 'manual' : mode);
+      });
+    }
+
+    // 1. Motor de Reconocimiento de Voz (Web Speech API + NLP Financiero en Español)
+    const voiceBtn = container.querySelector('[data-start-voice]');
+    const voiceStatus = container.querySelector('[data-voice-status]');
+    const voiceLabel = container.querySelector('[data-voice-btn-label]');
+    let recognition = null;
+
+    function parseSpokenFinance(transcript) {
+      const text = String(transcript || '').trim();
+      const lower = text.toLowerCase();
+      const isIncome = /(cobr[eé]|recib[ií]|sueldo|quincena|honorarios|venta|ingreso|dep[oó]sito|pagaron)/.test(lower);
+      const kindVal = isIncome ? 'ingreso' : 'gasto';
+
+      const numMatch = text.replace(/,/g, '.').match(/(\d{1,6}(?:\.\d{1,2})?)/);
+      const amountVal = numMatch ? Number(numMatch[1]).toFixed(2) : '';
+
+      const catRules = isIncome
+        ? [
+            [/honorario|consultor|asesor|proyecto|web/, 'Honorarios'],
+            [/venta|cliente|factura|pedido/, 'Ventas'],
+            [/sueldo|n[oó]mina|quincena|salario/, 'Salario'],
+            [/bono|ingreso/, 'Ingresos'],
+          ]
+        : [
+            [/almuerzo|cena|comida|men[uú]|supermercado|wong|restaurante|pollo|caf[eé]/, 'Alimentación'],
+            [/taxi|pasaje|movilidad|bus|uber|transporte|gasolina/, 'Transporte'],
+            [/internet|luz|agua|servidor|hosting|software|figma|servicio|celular/, 'Servicios'],
+            [/farmacia|pastilla|m[eé]dico|salud|cl[ií]nica|consulta/, 'Salud'],
+            [/libro|curso|universidad|matr[ií]cula|educaci[oó]n/, 'Educación'],
+            [/netflix|cine|juego|concierto|entretenimiento|spotify/, 'Entretenimiento'],
+            [/alquiler|departamento|casa|vivienda/, 'Vivienda'],
+            [/insumo|oficina|ropa|teclado|monitor|compra/, 'Compras'],
+          ];
+
+      let categoryVal = defaults[account.value]?.categories?.[kindVal]
+        || PREFERRED_POOLS[account.value]?.[kindVal]?.[0]
+        || (isIncome ? 'Honorarios' : 'Alimentación');
+      for (const [regex, cat] of catRules) {
+        if (regex.test(lower)) {
+          categoryVal = cat;
+          break;
+        }
+      }
+
+      let conceptVal = text
+        .replace(/^(gast[eé]|pagu[eé]|compr[eé]|recib[ií]|cobr[eé]|anota|registra)\s+/i, '')
+        .replace(/\b\d{1,6}(?:[.,]\d{1,2})?\s*(soles|pen|s\/)?\b/gi, '')
+        .replace(/\b(en|por|de|categor[ií]a)\s+(alimentaci[oó]n|transporte|servicios|salud|educaci[oó]n|entretenimiento|vivienda|compras|honorarios|ventas|salario)\b/gi, '')
+        .replace(/\b(en|por|de)\s+/i, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      if (!conceptVal || conceptVal.length < 2) {
+        conceptVal = isIncome ? `Ingreso por ${categoryVal}` : `Pago de ${categoryVal}`;
+      } else {
+        conceptVal = conceptVal[0].toUpperCase() + conceptVal.slice(1, 80);
+      }
+
+      applySmartFill({
+        kindVal,
+        amountVal: amountVal || amount.value,
+        conceptVal,
+        categoryVal,
+        noteVal: `Registrado por comando de voz: "${text}"`,
+      });
+      if (voiceStatus) {
+        voiceStatus.textContent = `✓ Dictado procesado: "${text}" → ${isIncome ? 'Ingreso' : 'Gasto'} de S/ ${amountVal || '0.00'} (${categoryVal}).`;
+      }
+    }
+
+    voiceBtn?.addEventListener('click', () => {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        if (voiceStatus) {
+          voiceStatus.textContent = 'Tu navegador actual restringe el micrófono directo; selecciona uno de los dictados de voz de abajo para autocompletar:';
+        }
+        return;
+      }
+      if (recognition) {
+        recognition.stop();
+        recognition = null;
+        return;
+      }
+      recognition = new SpeechRec();
+      recognition.lang = 'es-PE';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      voiceBtn.classList.add('is-recording');
+      if (voiceLabel) voiceLabel.textContent = 'Escuchando…';
+      if (voiceStatus) voiceStatus.textContent = '🎙️ Habla ahora: menciona el concepto y el monto en soles…';
+      recognition.onresult = (event) => {
+        const phrase = event.results?.[0]?.[0]?.transcript || '';
+        if (phrase) parseSpokenFinance(phrase);
+      };
+      recognition.onerror = () => {
+        if (voiceStatus) voiceStatus.textContent = 'No se detectó audio del micrófono. Puedes pulsar una frase de voz de ejemplo abajo.';
+      };
+      recognition.onend = () => {
+        voiceBtn.classList.remove('is-recording');
+        if (voiceLabel) voiceLabel.textContent = 'Hablar ahora';
+        recognition = null;
+      };
+      recognition.start();
+    });
+
+    for (const sampleBtn of container.querySelectorAll('[data-voice-sample]')) {
+      sampleBtn.addEventListener('click', () => {
+        parseSpokenFinance(sampleBtn.getAttribute('data-voice-sample') || '');
+      });
+    }
+
+    // 2. Escáner OCR Real de Recibo / Yape / Plin / Luz / Agua + Cámara en Vivo del Celular
+    const receiptInput = /** @type {HTMLInputElement|null} */ (container.querySelector('[data-receipt-file]'));
+    const receiptCameraInput = /** @type {HTMLInputElement|null} */ (container.querySelector('[data-receipt-camera]'));
+    const openLiveCamBtn = /** @type {HTMLButtonElement|null} */ (container.querySelector('[data-open-live-camera]'));
+    const liveCameraStage = /** @type {HTMLElement|null} */ (container.querySelector('[data-live-camera-stage]'));
+    const cameraVideo = /** @type {HTMLVideoElement|null} */ (container.querySelector('[data-camera-video]'));
+    const switchCameraBtn = /** @type {HTMLButtonElement|null} */ (container.querySelector('[data-switch-camera]'));
+    const torchCameraBtn = /** @type {HTMLButtonElement|null} */ (container.querySelector('[data-torch-camera]'));
+    const snapCameraBtn = /** @type {HTMLButtonElement|null} */ (container.querySelector('[data-snap-camera]'));
+    const closeCameraBtn = /** @type {HTMLButtonElement|null} */ (container.querySelector('[data-close-camera]'));
+    const cameraHint = container.querySelector('[data-camera-hint]');
+    const previewBox = /** @type {HTMLElement|null} */ (container.querySelector('[data-receipt-preview-box]'));
+    const previewImg = /** @type {HTMLImageElement|null} */ (container.querySelector('[data-receipt-img]'));
+    const receiptStatus = container.querySelector('[data-receipt-status]');
+    const receiptDetails = container.querySelector('[data-receipt-details]');
+    const receiptExtractedInfo = previewBox?.querySelector('.receipt-extracted-info');
+    let activeObjectUrl = null;
+    let cameraStream = null;
+    let cameraFacingMode = 'environment';
+    let torchEnabled = false;
+
+    function stopLiveCamera() {
+      if (cameraStream) {
+        for (const track of cameraStream.getTracks()) track.stop();
+        cameraStream = null;
+      }
+      if (cameraVideo) cameraVideo.srcObject = null;
+      if (liveCameraStage) liveCameraStage.hidden = true;
+      if (torchCameraBtn) torchCameraBtn.hidden = true;
+      torchEnabled = false;
+    }
+
+    async function startLiveCamera(facing = cameraFacingMode) {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        if (previewBox) previewBox.hidden = false;
+        if (receiptStatus) receiptStatus.textContent = '📱 Abriendo cámara nativa del celular…';
+        if (receiptDetails) {
+          receiptDetails.textContent = window.isSecureContext
+            ? 'Tu navegador no permite vista en vivo; usando cámara nativa del dispositivo.'
+            : 'Para cámara en vivo usa HTTPS (npm run tunnel). Por Wi-Fi HTTP abrimos tu cámara nativa directamente.';
+        }
+        receiptCameraInput?.click();
+        return;
+      }
+
+      stopLiveCamera();
+      try {
+        if (liveCameraStage) liveCameraStage.hidden = false;
+        if (cameraHint) cameraHint.textContent = 'Iniciando cámara de alta resolución…';
+
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: facing },
+            width: { ideal: 2560 },
+            height: { ideal: 1440 },
+          },
+          audio: false,
+        });
+        if (cameraVideo) {
+          cameraVideo.srcObject = cameraStream;
+          await cameraVideo.play().catch(() => {});
+        }
+        const [videoTrack] = cameraStream.getVideoTracks();
+        const caps = videoTrack?.getCapabilities?.();
+        if (videoTrack?.applyConstraints && caps) {
+          const advanced = [];
+          if (caps.focusMode?.includes?.('continuous')) advanced.push({ focusMode: 'continuous' });
+          if (caps.exposureMode?.includes?.('continuous')) advanced.push({ exposureMode: 'continuous' });
+          if (caps.whiteBalanceMode?.includes?.('continuous')) advanced.push({ whiteBalanceMode: 'continuous' });
+          if (advanced.length > 0) {
+            await videoTrack.applyConstraints({ advanced }).catch(() => {});
+          }
+        }
+        if (torchCameraBtn) {
+          torchCameraBtn.hidden = !caps?.torch;
+          torchCameraBtn.textContent = '🔦 Linterna';
+        }
+        if (cameraHint) {
+          cameraHint.textContent = 'Toca la pantalla para enfocar, encuadra el total y pulsa «Tomar foto y escanear».';
+        }
+      } catch {
+        stopLiveCamera();
+        if (previewBox) previewBox.hidden = false;
+        if (receiptStatus) receiptStatus.textContent = '📷 Usando cámara nativa del celular';
+        if (receiptDetails) {
+          receiptDetails.textContent = 'No se pudo abrir la cámara en vivo en este contexto. Selecciona o toma la foto con tu cámara.';
+        }
+        receiptCameraInput?.click();
+      }
+    }
+
+    function renderAlternativeAmountChips(alternatives = []) {
+      if (!receiptExtractedInfo) return;
+      receiptExtractedInfo.querySelector('.receipt-alt-amounts')?.remove();
+      if (!alternatives.length) return;
+      const wrap = document.createElement('div');
+      wrap.className = 'receipt-alt-amounts';
+      const label = document.createElement('span');
+      label.textContent = 'Otros importes detectados:';
+      wrap.append(label);
+      for (const alt of alternatives) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'receipt-alt-chip';
+        chip.textContent = `S/ ${alt}`;
+        chip.addEventListener('click', () => {
+          amount.value = alt;
+          triggerSignature('progreso');
+          checkEntry();
+          amount.focus();
+        });
+        wrap.append(chip);
+      }
+      receiptExtractedInfo.append(wrap);
+    }
+
+    async function processReceiptImageFile(file) {
+      if (!file) return;
+
+      if (activeObjectUrl) {
+        URL.revokeObjectURL(activeObjectUrl);
+        activeObjectUrl = null;
+      }
+      activeObjectUrl = URL.createObjectURL(file);
+      if (previewImg) previewImg.src = activeObjectUrl;
+
+      if (previewBox) {
+        previewBox.hidden = false;
+        previewBox.classList.add('is-scanning');
+      }
+      receiptExtractedInfo?.querySelector('.receipt-alt-amounts')?.remove();
+      if (receiptStatus) receiptStatus.textContent = '🔍 Analizando comprobante…';
+      if (receiptDetails) receiptDetails.textContent = 'Leyendo texto del comprobante (Yape, Plin, luz, agua o boleta)…';
+      triggerSignature('progreso');
+
+      try {
+        const extracted = await scanReceiptFile(file, {
+          account: account.value,
+          onProgress: (pct) => {
+            if (receiptStatus) receiptStatus.textContent = `🔍 Analizando comprobante (${pct}%)…`;
+          },
+        });
+
+        previewBox?.classList.remove('is-scanning');
+        applySmartFill({
+          kindVal: extracted.kind,
+          amountVal: extracted.amount || '',
+          conceptVal: extracted.concept,
+          categoryVal: extracted.category,
+          noteVal: extracted.note,
+        });
+        if (extracted.amount) {
+          if (receiptStatus) receiptStatus.textContent = '✓ Datos extraídos automáticamente';
+          if (receiptDetails) {
+            receiptDetails.textContent = `Extraído: ${extracted.concept} · Monto: S/ ${extracted.amount} · Categoría: ${extracted.category}`;
+          }
+          triggerSignature('exito');
+        } else {
+          if (receiptStatus) receiptStatus.textContent = 'Comprobante detectado';
+          if (receiptDetails) {
+            receiptDetails.textContent = 'Ingresa o confirma el monto del comprobante abajo.';
+          }
+          amount.focus();
+          triggerSignature('progreso');
+        }
+        renderAlternativeAmountChips(extracted.alternativeAmounts);
+      } catch {
+        previewBox?.classList.remove('is-scanning');
+        if (receiptStatus) receiptStatus.textContent = '⚠ No se pudo leer automáticamente la imagen';
+        if (receiptDetails) {
+          receiptDetails.textContent = 'Puedes completar el monto manualmente o probar una de las boletas de ejemplo.';
+        }
+        triggerSignature('error');
+      }
+    }
+
+    openLiveCamBtn?.addEventListener('click', () => {
+      startLiveCamera(cameraFacingMode);
+    });
+
+    switchCameraBtn?.addEventListener('click', () => {
+      cameraFacingMode = cameraFacingMode === 'environment' ? 'user' : 'environment';
+      startLiveCamera(cameraFacingMode);
+    });
+
+    torchCameraBtn?.addEventListener('click', async () => {
+      const [videoTrack] = cameraStream?.getVideoTracks() || [];
+      if (!videoTrack?.applyConstraints) return;
+      try {
+        torchEnabled = !torchEnabled;
+        await videoTrack.applyConstraints({ advanced: [{ torch: torchEnabled }] });
+        torchCameraBtn.textContent = torchEnabled ? '🔦 Apagar linterna' : '🔦 Linterna';
+      } catch {
+        torchEnabled = false;
+      }
+    });
+
+    closeCameraBtn?.addEventListener('click', stopLiveCamera);
+
+    cameraVideo?.addEventListener('click', async () => {
+      const [videoTrack] = cameraStream?.getVideoTracks() || [];
+      const caps = videoTrack?.getCapabilities?.();
+      if (!videoTrack?.applyConstraints || !caps?.focusMode) return;
+      try {
+        if (caps.focusMode.includes('single-shot')) {
+          await videoTrack.applyConstraints({ advanced: [{ focusMode: 'single-shot' }] });
+        } else if (caps.focusMode.includes('continuous')) {
+          await videoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+        }
+      } catch {}
+    });
+
+    snapCameraBtn?.addEventListener('click', async () => {
+      const [videoTrack] = cameraStream?.getVideoTracks() || [];
+      if (videoTrack && typeof window.ImageCapture === 'function') {
+        try {
+          const capture = new window.ImageCapture(videoTrack);
+          const photoBlob = await capture.takePhoto();
+          if (photoBlob && photoBlob.size > 0) {
+            stopLiveCamera();
+            const captured = new File([photoBlob], `recibo-camara-${Date.now()}.jpg`, {
+              type: photoBlob.type || 'image/jpeg',
+            });
+            processReceiptImageFile(captured);
+            return;
+          }
+        } catch {
+          // Respaldo con canvas de alta resolución
+        }
+      }
+
+      if (!cameraVideo || !cameraVideo.videoWidth || !cameraVideo.videoHeight) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = cameraVideo.videoWidth;
+      canvas.height = cameraVideo.videoHeight;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.drawImage(cameraVideo, 0, 0, canvas.width, canvas.height);
+      stopLiveCamera();
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        const captured = new File([blob], `recibo-camara-${Date.now()}.jpg`, { type: 'image/jpeg' });
+        processReceiptImageFile(captured);
+      }, 'image/jpeg', 0.95);
+    });
+
+    container.closest('dialog')?.addEventListener('close', stopLiveCamera);
+    for (const btn of container.querySelectorAll('[data-toggle-capture]')) {
+      btn.addEventListener('click', () => {
+        if (btn.getAttribute('data-toggle-capture') !== 'receipt') stopLiveCamera();
+      });
+    }
+
+    receiptInput?.addEventListener('change', () => {
+      const file = receiptInput.files?.[0];
+      if (file) processReceiptImageFile(file);
+    });
+
+    receiptCameraInput?.addEventListener('change', () => {
+      const file = receiptCameraInput.files?.[0];
+      if (file) processReceiptImageFile(file);
+    });
+
+    for (const rBtn of container.querySelectorAll('[data-receipt-sample]')) {
+      rBtn.addEventListener('click', () => {
+        const data = JSON.parse(rBtn.getAttribute('data-receipt-sample') || '{}');
+        applySmartFill({
+          kindVal: data.kind,
+          amountVal: data.amount,
+          conceptVal: data.concept,
+          categoryVal: data.category,
+          noteVal: data.note,
+        });
+        if (previewBox) previewBox.hidden = false;
+        if (previewImg) previewImg.src = '/icons/fluye-192.png';
+        if (receiptStatus) receiptStatus.textContent = `✓ ${data.concept}`;
+        if (receiptDetails) receiptDetails.textContent = `Importe extraído: S/ ${data.amount} · Categoría: ${data.category}`;
+      });
+    }
+  }
+
   setMovementMode = (movement = null) => {
     if (title) setText(title, movement ? 'movement.editTitle' : 'movement.createTitle');
     saveKey = movement ? 'movement.saveChanges' : 'movement.saveMovement';
@@ -120,26 +577,38 @@ if (entry instanceof HTMLFormElement) {
       checkEntry();
     }
   };
+
   entry.addEventListener('input', () => {
     checkEntry();
-    try {
-      sessionStorage.setItem('fluye_draft_movement', JSON.stringify({
-        amount: amount.value,
-        concept: concept.value,
-        category: category.value,
-        date: date.value,
-        note: note.value,
-        kind: kind.value,
-        account: account.value,
-      }));
-    } catch {}
+    void saveDraftOffline({
+      amount: amount.value,
+      concept: concept.value,
+      category: category.value,
+      date: date.value,
+      note: note.value,
+      kind: kind.value,
+      account: account.value,
+    });
   });
   entry.addEventListener('change', (event) => {
     if (['kind', 'account', 'category'].includes(event.target.name)) updateChoices(event.target.name !== 'category');
   });
   updateChoices(false);
+
+  // Restaurar borrador desde IndexedDB / localStorage si el usuario estaba trabajando sin red
+  if (action.value === 'crear' && !amount.value && !concept.value) {
+    loadDraftOffline().then((draft) => {
+      if (draft && (draft.amount || draft.concept) && Date.now() - (draft.updatedAt || 0) < 3600000) {
+        if (draft.amount) amount.value = draft.amount;
+        if (draft.concept) concept.value = draft.concept;
+        if (draft.note) note.value = draft.note;
+        if (draft.category) category.value = draft.category;
+        checkEntry();
+      }
+    }).catch(() => {});
+  }
+
   document.addEventListener('fluye:languagechange', () => {
-    // Re-render labels only: keep the amount, selected categories and unsaved notes.
     renderHickChips(kind.value, defaults[account.value]?.categories?.[kind.value], category.value);
     checkEntry();
   });
@@ -180,6 +649,9 @@ for (const button of document.querySelectorAll('[data-open-dialog]')) {
     if (button.dataset.openDialog === 'movement-dialog' && setMovementMode) {
       delete dialog.dataset.return;
       setMovementMode(null);
+      if (switchCapturePanel) {
+        switchCapturePanel(button.dataset.captureMode || 'manual');
+      }
     }
     if (button.dataset.movementId) {
       dialog.querySelector('input[name="id"]').value = button.dataset.movementId;
@@ -197,6 +669,7 @@ for (const link of document.querySelectorAll('[data-edit-movement]')) {
     if (!(dialog instanceof HTMLDialogElement) || !setMovementMode) return;
     event.preventDefault();
     delete dialog.dataset.return;
+    if (switchCapturePanel) switchCapturePanel('manual');
     setMovementMode(JSON.parse(link.dataset.editMovement));
     const error = dialog.querySelector('[data-form-error]');
     if (error) error.hidden = true;
@@ -236,9 +709,12 @@ for (const form of document.querySelectorAll('[data-mutation]')) {
     }
     try {
       if (document.documentElement.dataset.networkState === 'offline' || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+        if (actionType === 'crear' || actionType === 'editar') {
+          await enqueueOfflineMovement(Object.fromEntries(body.entries()));
+        }
         form.setAttribute('data-pending-retry', 'true');
         window.dispatchEvent(new CustomEvent('fluye:simulate-offline'));
-        throw new Error('Offline');
+        throw new Error('OfflineQueueSaved');
       }
       const response = await fetch(form.getAttribute('action'), {
         method: 'POST',
@@ -248,7 +724,7 @@ for (const form of document.querySelectorAll('[data-mutation]')) {
       });
       const result = await response.json();
       if (response.ok) {
-        try { sessionStorage.removeItem('fluye_draft_movement'); } catch {}
+        await clearDraftOffline();
         if (actionType !== 'eliminar') {
           triggerSignature('exito');
         }
@@ -269,11 +745,15 @@ for (const form of document.querySelectorAll('[data-mutation]')) {
       error.hidden = false;
       error.setAttribute('data-error-shake', 'true');
       window.setTimeout(() => error.removeAttribute('data-error-shake'), 260);
-    } catch {
+    } catch (err) {
       form.setAttribute('data-pending-retry', 'true');
       triggerSignature('error');
       delete error.dataset.serverMessage;
-      setText(error, 'feedback.connectionFailed');
+      if (err instanceof Error && err.message === 'OfflineQueueSaved') {
+        error.textContent = 'Sin red: Guardamos este movimiento en la memoria local (IndexedDB). Se sincronizará automáticamente al restablecer la conexión.';
+      } else {
+        setText(error, 'feedback.connectionFailed');
+      }
       error.hidden = false;
       error.setAttribute('data-error-shake', 'true');
       window.setTimeout(() => error.removeAttribute('data-error-shake'), 260);
@@ -285,6 +765,56 @@ for (const form of document.querySelectorAll('[data-mutation]')) {
       if (form === entry) checkEntry();
     }
   });
+}
+
+// Sincronización automática de la cola IndexedDB al recuperar la red
+window.addEventListener('online', async () => {
+  const { synced, next } = await flushPendingOfflineMovements();
+  if (synced > 0) {
+    triggerSignature('exito');
+    if (next) window.location.assign(next);
+    else window.location.reload();
+  }
+});
+getPendingOfflineMovements().then(async (list) => {
+  if (list.length > 0 && navigator.onLine !== false) {
+    const { synced } = await flushPendingOfflineMovements();
+    if (synced > 0) window.location.reload();
+  }
+}).catch(() => {});
+
+// Cierre automático del menú desplegable de perfil al hacer clic fuera o pulsar Escape
+const profileDropdown = document.querySelector('[data-profile-dropdown]');
+if (profileDropdown instanceof HTMLDetailsElement) {
+  document.addEventListener('click', (event) => {
+    if (profileDropdown.open && !profileDropdown.contains(event.target)) {
+      profileDropdown.open = false;
+    }
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && profileDropdown.open) {
+      profileDropdown.open = false;
+      profileDropdown.querySelector('summary')?.focus();
+    }
+  });
+}
+
+// Activación real de Skeleton Screens durante navegación, paginación y filtrado de los 1,000+ registros
+function showSkeletonScreen() {
+  const sk = document.querySelector('[data-skeleton-screen]');
+  const content = document.querySelector('[data-skeleton-content]');
+  if (sk) sk.hidden = false;
+  if (content) content.classList.add('is-skeleton-loading');
+}
+for (const navLink of document.querySelectorAll('.pagination a, .account-switch a, .finance-nav a, .active-filters a')) {
+  navLink.addEventListener('click', (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    showSkeletonScreen();
+  });
+}
+const filterForm = document.querySelector('[data-history-filter-form]');
+if (filterForm instanceof HTMLFormElement) {
+  filterForm.addEventListener('submit', () => showSkeletonScreen());
 }
 
 for (const toast of document.querySelectorAll('[data-notice-toast]')) {
@@ -369,7 +899,6 @@ for (const csvLink of document.querySelectorAll('a[href^="/api/movimientos/expor
   });
 }
 
-// Server errors retain their canonical source so a language change also updates live errors.
 document.addEventListener('fluye:languagechange', () => {
   for (const error of document.querySelectorAll('[data-server-message]')) {
     error.textContent = translateMessage(error.dataset.serverMessage);

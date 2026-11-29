@@ -34,6 +34,89 @@ const quickCategories = [
     <div><h2 id="movement-title" data-i18n={movement ? 'movement.editTitle' : 'movement.createTitle'}>{t(movement ? 'movement.editTitle' : 'movement.createTitle')}</h2><p data-i18n="movement.intro">{t('movement.intro')}</p></div>
     {!standalone && <button class="dialog-x" type="button" aria-label={t('movement.closeForm')} data-i18n-aria-label="movement.closeForm" data-close-dialog>×</button>}
   </header>
+
+  <div class="smart-capture-bar" aria-label="Métodos de captura inteligente">
+    <button type="button" class="smart-capture-btn" data-toggle-capture="voice" aria-expanded="false">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+      <span>Voz</span>
+    </button>
+    <button type="button" class="smart-capture-btn" data-toggle-capture="receipt" aria-expanded="false">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+      <span>Recibo / Foto</span>
+    </button>
+    <button type="button" class="smart-capture-btn is-active" data-toggle-capture="manual" aria-pressed="true">
+      <span aria-hidden="true">+</span>
+      <span data-i18n="dashboard.manualEntry">{t('dashboard.manualEntry')}</span>
+    </button>
+  </div>
+
+  <div class="smart-capture-panel" data-capture-panel="voice" hidden>
+    <div class="capture-panel-head">
+      <div>
+        <strong>🎙️ Dictado inteligente por voz</strong>
+        <p>Di por ejemplo: <em>«Gasté 45 soles en almuerzo ejecutivo»</em> o <em>«Cobré 1200 soles de honorarios»</em>.</p>
+      </div>
+      <button type="button" class="primary-button capture-mic-btn" data-start-voice>
+        <span data-voice-icon aria-hidden="true">🎙️</span>
+        <span data-voice-btn-label>Hablar ahora</span>
+      </button>
+    </div>
+    <p class="capture-status" data-voice-status role="status" aria-live="polite">
+      Pulsa «Hablar ahora» y dicta el monto y concepto en voz alta.
+    </p>
+  </div>
+
+  <div class="smart-capture-panel" data-capture-panel="receipt" hidden>
+    <div class="capture-panel-head">
+      <div>
+        <strong>📷 Escanear recibo, boleta o captura de pago</strong>
+        <p>Usa la cámara de tu celular en vivo, toma una foto directa o sube una captura (Yape, Plin, luz, agua o boleta) para autocompletar los datos.</p>
+      </div>
+      <div class="receipt-capture-actions">
+        <button type="button" class="primary-button capture-cam-live-btn" data-open-live-camera>
+          <span>📸 Cámara en vivo</span>
+        </button>
+        <label class="finance-pill capture-cam-native-btn">
+          <input type="file" accept="image/*" capture="environment" class="visually-hidden" data-receipt-camera />
+          <span>📱 Foto con celular</span>
+        </label>
+        <label class="finance-pill capture-upload-btn">
+          <input type="file" accept="image/*" class="visually-hidden" data-receipt-file />
+          <span>🖼️ Subir captura / Yape</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="live-camera-stage" data-live-camera-stage hidden>
+      <div class="camera-viewport">
+        <video data-camera-video autoplay playsinline muted></video>
+        <div class="camera-guide-frame" aria-hidden="true">
+          <span class="camera-guide-corner tl"></span>
+          <span class="camera-guide-corner tr"></span>
+          <span class="camera-guide-corner bl"></span>
+          <span class="camera-guide-corner br"></span>
+          <span class="camera-guide-label">Encuadra tu boleta, recibo o Yape</span>
+        </div>
+      </div>
+      <div class="camera-controls">
+        <button type="button" class="finance-pill" data-switch-camera>🔄 Girar cámara</button>
+        <button type="button" class="finance-pill" data-torch-camera hidden>🔦 Linterna</button>
+        <button type="button" class="primary-button camera-shutter-btn" data-snap-camera>⚪ Tomar foto y escanear</button>
+        <button type="button" class="finance-pill" data-close-camera>✕ Cerrar</button>
+      </div>
+      <p class="camera-hint" data-camera-hint>Apunta al monto total en soles (S/) con buena iluminación.</p>
+    </div>
+    <div class="receipt-preview-box" data-receipt-preview-box hidden>
+      <div class="receipt-image-wrap">
+        <img data-receipt-img alt="Vista previa del recibo escaneado" />
+        <div class="receipt-laser" data-receipt-laser></div>
+      </div>
+      <div class="receipt-extracted-info">
+        <strong data-receipt-status>Analizando comprobante con OCR…</strong>
+        <p data-receipt-details>Extrayendo comercio, fecha e importe total en soles (S/)…</p>
+      </div>
+    </div>
+  </div>
   <form method="post" action="/api/movimientos" data-mutation data-movement-form data-defaults={JSON.stringify(defaults)} data-categories={JSON.stringify(CATEGORIES)} data-account={account} data-today={date} data-today-label={dateLabel(date)}>
     <input type="hidden" name="action" value={movement ? 'editar' : 'crear'} />
     <input type="hidden" name="id" value={movement?.id ?? randomUUID()} />
