@@ -102,26 +102,6 @@ if (form instanceof HTMLFormElement) {
     });
   }
 
-  const inboxCard = /** @type {HTMLElement|null} */ (document.querySelector('[data-email-inbox]'));
-  let activePreview = null;
-
-  if (inboxCard) {
-    const codeInput = /** @type {HTMLInputElement|null} */ (inboxCard.querySelector('[data-verify-code-input]'));
-    const codeBtn = inboxCard.querySelector('[data-verify-code-btn]');
-    const codeErr = /** @type {HTMLElement|null} */ (inboxCard.querySelector('[data-verify-code-error]'));
-
-    codeBtn?.addEventListener('click', () => {
-      if (!activePreview || !codeInput) return;
-      if (codeInput.value.trim() === activePreview.code) {
-        if (codeErr) codeErr.hidden = true;
-        location.assign(activePreview.resetUrl);
-      } else if (codeErr) {
-        codeErr.textContent = 'El código ingresado no coincide. Copia los 6 dígitos mostrados en el correo.';
-        codeErr.hidden = false;
-      }
-    });
-  }
-
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (submit.disabled) return;
@@ -150,32 +130,7 @@ if (form instanceof HTMLFormElement) {
       const result = await response.json();
       if (response.ok && reset) {
         form.reset();
-        location.replace('/?clave=actualizada');
-        return;
-      }
-      if (response.ok && result.emailPreview && inboxCard) {
-        activePreview = result.emailPreview;
-        show('recovery.failed', true, result.message || '');
-        const badge = inboxCard.querySelector('[data-inbox-badge]');
-        if (badge) {
-          badge.textContent = result.deliveredToRealInbox
-            ? '✓ Correo enviado a tu bandeja real de Gmail'
-            : '📩 Código de verificación listo';
-        }
-        inboxCard.querySelector('[data-inbox-time]').textContent = result.emailPreview.sentAt || 'Ahora';
-        inboxCard.querySelector('[data-inbox-to]').textContent = result.emailPreview.to;
-        inboxCard.querySelector('[data-inbox-subject]').textContent = result.emailPreview.subject;
-        inboxCard.querySelector('[data-inbox-code]').textContent = result.emailPreview.code;
-        const link = /** @type {HTMLAnchorElement} */ (inboxCard.querySelector('[data-inbox-link]'));
-        if (link) link.href = result.emailPreview.resetUrl;
-        const codeInput = /** @type {HTMLInputElement|null} */ (inboxCard.querySelector('[data-verify-code-input]'));
-        if (codeInput) codeInput.value = result.emailPreview.code;
-        if (result.needsAppPassword) {
-          const smtpDetails = document.querySelector('[data-smtp-details]');
-          if (smtpDetails instanceof HTMLDetailsElement) smtpDetails.open = true;
-        }
-        inboxCard.hidden = false;
-        inboxCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        location.replace('/login?clave=actualizada');
         return;
       }
       show('recovery.failed', response.ok, result.message || '');

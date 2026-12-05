@@ -18,7 +18,7 @@ const { title, description, titleKey, descriptionKey, documentTitleKey } = Astro
           <p data-i18n={descriptionKey}>{description}</p>
         </header>
         <slot />
-        <p class="signup"><a class="text-button" href="/" data-i18n="recovery.back">{t('recovery.back')}</a></p>
+        <p class="signup"><a class="text-button" href="/login" data-i18n="recovery.back">{t('recovery.back')}</a></p>
       </div>
     </section>
   </main>

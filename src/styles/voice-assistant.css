@@ -1,0 +1,28 @@
+.voice-assistant{position:fixed;right:max(22px,env(safe-area-inset-right));bottom:calc(96px + env(safe-area-inset-bottom));z-index:25;font-family:var(--font-sans);color:var(--finance-ink,#1f2430)}
+.assistant-bubble{display:flex;align-items:center;gap:9px;min-height:58px;padding:14px 20px;border:2px solid white;border-radius:99px;background:#0f766e;color:white;font-weight:800;box-shadow:0 6px 24px #11182730}
+.assistant-panel{position:absolute;right:0;bottom:74px;width:min(350px,calc(100vw - 32px));max-height:calc(100dvh - 210px);overflow:auto;padding:20px;border:1px solid var(--finance-border,#c7ccd3);border-radius:22px;background:var(--finance-surface,#fff);box-shadow:0 14px 50px #11182730}
+.assistant-panel header{display:flex;align-items:center;justify-content:space-between;gap:12px}.assistant-panel header strong{font-size:18px}.assistant-panel header button{border:0;background:var(--finance-mint,#e5f1ed);color:inherit;border-radius:50%;min-width:44px;min-height:44px;font-size:24px}
+.assistant-panel p{font-size:14px;line-height:1.55;margin:12px 0}.assistant-listen{width:100%;min-height:48px;border:0;border-radius:14px;background:#0f766e;color:white;font-weight:800}.assistant-listen[aria-pressed=true]{background:#9f1239;outline:3px solid #fecdd3;outline-offset:2px}
+.assistant-transcript{overflow-wrap:anywhere;font-style:italic}.assistant-transcript:empty{display:none}.assistant-examples{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}.assistant-examples button{padding:8px 10px;border:1px solid var(--finance-border,#c7ccd3);border-radius:99px;background:var(--finance-mint,#e5f1ed);color:inherit;font-size:13px;min-height:44px}
+.assistant-panel form label{display:block;font-size:13px;font-weight:800;margin-bottom:6px}.assistant-panel form>div{display:flex;gap:6px}.assistant-panel input{width:100%;min-width:0;min-height:44px;border:1px solid var(--finance-border,#91959a);border-radius:10px;padding:8px;background:var(--finance-surface,#fff);color:inherit}.assistant-panel form button{border:0;border-radius:10px;padding:8px 14px;background:#0f766e;color:white;font-weight:800;min-height:44px}.assistant-panel small{display:block;margin-top:14px;font-size:12px;line-height:1.5;color:var(--finance-muted,#5a6270)}
+@media(max-width:790px){.voice-assistant{right:max(16px,env(safe-area-inset-right));bottom:calc(100px + env(safe-area-inset-bottom))}.assistant-bubble{width:58px;height:58px;justify-content:center;padding:12px}.assistant-bubble span{display:none}}
+
+/* Compact microphone bubble and readable panel actions. */
+.assistant-bubble { width:60px; height:60px; min-height:60px; padding:0; justify-content:center; border-radius:50%; }
+.assistant-panel header button { display:grid; place-items:center; padding:0; flex:0 0 44px; }
+.assistant-panel form>div { display:grid; grid-template-columns:minmax(0,1fr) 52px; align-items:stretch; }
+.assistant-panel form button { min-width:52px; padding:8px; white-space:nowrap; overflow-wrap:normal; word-break:normal; }
+.assistant-panel input { font-size:16px; }
+.assistant-panel header strong { font-weight:800; line-height:1.3; }
+.assistant-panel { padding:22px; }
+
+.assistant-device-test{margin:4px 0 10px;border:1px solid var(--finance-border,#c7ccd3);border-radius:12px;min-height:44px;background:var(--finance-surface,#fff);color:inherit;padding:8px 12px;width:100%;font-size:14px}.assistant-audio-meter{display:block;width:100%;height:18px;margin:6px 0 12px}
+
+.assistant-voice-visual{text-align:center;padding:28px 0 0}
+.assistant-panel .assistant-mic-orb{display:grid;place-items:center;width:84px;height:84px;min-height:84px;padding:0;margin:0 auto 28px;border:0;border-radius:50%;background:#0f766e;color:#fff;box-shadow:0 0 0 12px #e5f1ed,0 0 0 24px #f2f8f6}
+.assistant-panel .assistant-mic-orb[aria-pressed=true]{background:#0f766e;outline:2px solid #0f766e;outline-offset:12px}
+.assistant-mic-label{display:block;margin-top:8px;font-size:16px}
+.assistant-volume-bars{display:flex;align-items:center;justify-content:center;gap:6px;height:54px;margin:12px auto 2px}
+.assistant-volume-bars i{display:block;width:5px;height:6px;flex:0 0 5px;border-radius:999px;background:#0f766e}
+.assistant-panel .assistant-volume-caption{margin:0;font-size:12px}
+html[data-theme=dark] .assistant-panel .assistant-mic-orb{box-shadow:0 0 0 12px #173b3a,0 0 0 24px #132e30}

@@ -14,7 +14,7 @@ export function financeReturn(value, origin, account = 'personal') {
   if (typeof value !== 'string' || value.length > 1500) return fallback;
   try {
     const url = new URL(value, origin);
-    if (url.origin !== origin || !['/dashboard', '/movimientos', '/registro'].includes(url.pathname)) return fallback;
+    if (url.origin !== origin || !['/dashboard', '/movimientos', '/registro', '/presupuestos', '/configuracion'].includes(url.pathname)) return fallback;
     for (const key of ['editar', 'aviso', 'deshacer', 'error']) url.searchParams.delete(key);
     return url;
   } catch { return fallback; }

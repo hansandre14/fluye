@@ -145,6 +145,11 @@ if (entry instanceof HTMLFormElement) {
   // Selector de modo de captura (Voz | Recibo / Foto | Manual)
   switchCapturePanel = (mode = 'manual') => {
     if (!container) return;
+    container.dataset.captureMode = mode;
+    if (title && action.value !== 'editar') {
+      if (mode === 'voice') { delete title.dataset.i18n; title.textContent = 'Habla y listo'; }
+      else setText(title, 'movement.createTitle');
+    }
     for (const btn of container.querySelectorAll('[data-toggle-capture]')) {
       const active = btn.getAttribute('data-toggle-capture') === mode;
       btn.classList.toggle('is-active', active);
@@ -170,6 +175,13 @@ if (entry instanceof HTMLFormElement) {
     const voiceStatus = container.querySelector('[data-voice-status]');
     const voiceLabel = container.querySelector('[data-voice-btn-label]');
     let recognition = null;
+    container.querySelector('[data-use-voice]')?.addEventListener('click', () => {
+      recognition?.stop();
+      switchCapturePanel('manual');
+      amount.focus();
+    });
+    container.addEventListener('close', () => recognition?.stop());
+
 
     function parseSpokenFinance(transcript) {
       const text = String(transcript || '').trim();
@@ -222,6 +234,11 @@ if (entry instanceof HTMLFormElement) {
         conceptVal = conceptVal[0].toUpperCase() + conceptVal.slice(1, 80);
       }
 
+      if (/\bayer\b/.test(lower)) {
+        const parsedDate = new Date(entry.dataset.today + 'T12:00:00Z');
+        parsedDate.setUTCDate(parsedDate.getUTCDate() - 1);
+        date.value = parsedDate.toISOString().slice(0, 10);
+      } else { date.value = entry.dataset.today; }
       applySmartFill({
         kindVal,
         amountVal: amountVal || amount.value,
@@ -229,6 +246,17 @@ if (entry instanceof HTMLFormElement) {
         categoryVal,
         noteVal: `Registrado por comando de voz: "${text}"`,
       });
+      const transcriptNode = container.querySelector('[data-voice-transcript]');
+      if (transcriptNode) transcriptNode.textContent = text;
+      const resultValues = { 'amount': 'S/ ' + (amountVal || '—'), 'category': categoryVal, 'date': date.value };
+      for (const [key, value] of Object.entries(resultValues)) {
+        const node = container.querySelector('[data-voice-result-' + key + ']');
+        if (node) node.textContent = value;
+      }
+      const results = container.querySelector('[data-voice-results]');
+      if (results) results.hidden = false;
+      const useButton = container.querySelector('[data-use-voice]');
+      if (useButton) useButton.disabled = !(cents(amount.value) > 0);
       if (voiceStatus) {
         voiceStatus.textContent = `✓ Dictado procesado: "${text}" → ${isIncome ? 'Ingreso' : 'Gasto'} de S/ ${amountVal || '0.00'} (${categoryVal}).`;
       }
@@ -238,7 +266,7 @@ if (entry instanceof HTMLFormElement) {
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRec) {
         if (voiceStatus) {
-          voiceStatus.textContent = 'Tu navegador actual restringe el micrófono directo; selecciona uno de los dictados de voz de abajo para autocompletar:';
+          voiceStatus.textContent = 'El dictado no está disponible en este navegador. Puedes elegir Escribir a mano.';
         }
         return;
       }
@@ -258,15 +286,25 @@ if (entry instanceof HTMLFormElement) {
         const phrase = event.results?.[0]?.[0]?.transcript || '';
         if (phrase) parseSpokenFinance(phrase);
       };
-      recognition.onerror = () => {
-        if (voiceStatus) voiceStatus.textContent = 'No se detectó audio del micrófono. Puedes pulsar una frase de voz de ejemplo abajo.';
+      recognition.onerror = (event) => {
+        if (!voiceStatus) return;
+        const messages = {
+          'network': navigator.brave?.isBrave
+            ? 'Brave no puede reconocer este dictado en espa\u00f1ol. Abre Fluye en Google Chrome o elige Escribir a mano.'
+            : 'El servicio de reconocimiento no responde. Revisa internet o elige Escribir a mano.',
+          'not-allowed': 'Permite el micr\u00f3fono en los ajustes del sitio.',
+          'service-not-allowed': 'El navegador no permite el servicio de voz. Prueba Google Chrome.',
+          'audio-capture': 'No se encuentra un micr\u00f3fono disponible. Revisa el dispositivo de entrada.',
+          'no-speech': 'No se escuch\u00f3 una frase. Pulsa el micr\u00f3fono e intenta otra vez.'
+        };
+        voiceStatus.textContent = (messages[event.error] || 'No se pudo reconocer el dictado.') + ' (Error: ' + event.error + ')';
       };
       recognition.onend = () => {
         voiceBtn.classList.remove('is-recording');
         if (voiceLabel) voiceLabel.textContent = 'Hablar ahora';
         recognition = null;
       };
-      recognition.start();
+      try { recognition.start(); } catch { voiceStatus.textContent = 'No se pudo iniciar el micrófono. Revisa sus permisos o elige Escribir a mano.'; voiceBtn.classList.remove('is-recording'); recognition = null; }
     });
 
     for (const sampleBtn of container.querySelectorAll('[data-voice-sample]')) {
@@ -625,6 +663,7 @@ if (entry instanceof HTMLFormElement) {
         if (error) error.hidden = true;
         dialog.showModal();
       }
+      if (switchCapturePanel) switchCapturePanel('manual');
       const tplKind = chip.dataset.tplKind || 'gasto';
       const radio = entry.querySelector(`input[name="kind"][value="${tplKind}"]`);
       if (radio) radio.checked = true;
@@ -643,23 +682,35 @@ if (entry instanceof HTMLFormElement) {
 }
 
 for (const button of document.querySelectorAll('[data-open-dialog]')) {
-  button.addEventListener('click', () => {
+  button.addEventListener('click', (event) => {
     const dialog = document.getElementById(button.dataset.openDialog);
     if (!(dialog instanceof HTMLDialogElement)) return;
+    if (button instanceof HTMLAnchorElement && !setMovementMode) return;
     if (button.dataset.openDialog === 'movement-dialog' && setMovementMode) {
       delete dialog.dataset.return;
       setMovementMode(null);
-      if (switchCapturePanel) {
-        switchCapturePanel(button.dataset.captureMode || 'manual');
-      }
     }
     if (button.dataset.movementId) {
       dialog.querySelector('input[name="id"]').value = button.dataset.movementId;
       dialog.querySelector('[data-delete-name]').textContent = button.dataset.movementName;
+      const preview = { '[data-delete-meta]': button.dataset.movementMeta, '[data-delete-amount]': button.dataset.movementAmount, '[data-delete-initial]': button.dataset.movementName?.trim().charAt(0).toUpperCase() };
+      for (const [selector, value] of Object.entries(preview)) {
+        const node = dialog.querySelector(selector);
+        if (node) node.textContent = value || '';
+      }
     }
     const error = dialog.querySelector('[data-form-error]');
     if (error) error.hidden = true;
     dialog.showModal();
+    event.preventDefault();
+    if (button.dataset.openDialog === 'movement-dialog' && switchCapturePanel) {
+      const mode = button.dataset.captureMode || 'manual';
+      switchCapturePanel(mode);
+      const target = mode === 'manual'
+        ? dialog.querySelector('input[name="amount"]')
+        : dialog.querySelector(`[data-capture-panel="${mode}"] button`);
+      target?.focus();
+    }
   });
 }
 
@@ -709,10 +760,10 @@ for (const form of document.querySelectorAll('[data-mutation]')) {
     }
     try {
       if (document.documentElement.dataset.networkState === 'offline' || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
-        if (actionType === 'crear' || actionType === 'editar') {
-          await enqueueOfflineMovement(Object.fromEntries(body.entries()));
-        }
-        form.setAttribute('data-pending-retry', 'true');
+        if (actionType !== 'crear') throw new Error('Esta acci\u00f3n necesita conexi\u00f3n. Solo puedes crear movimientos nuevos sin red.');
+        await enqueueOfflineMovement(Object.fromEntries(body.entries()));
+        form.elements.namedItem('id').value = crypto.randomUUID();
+        form.removeAttribute('data-pending-retry');
         window.dispatchEvent(new CustomEvent('fluye:simulate-offline'));
         throw new Error('OfflineQueueSaved');
       }
@@ -746,10 +797,10 @@ for (const form of document.querySelectorAll('[data-mutation]')) {
       error.setAttribute('data-error-shake', 'true');
       window.setTimeout(() => error.removeAttribute('data-error-shake'), 260);
     } catch (err) {
-      form.setAttribute('data-pending-retry', 'true');
+      form.removeAttribute('data-pending-retry');
       triggerSignature('error');
       delete error.dataset.serverMessage;
-      if (err instanceof Error && err.message === 'OfflineQueueSaved') {
+      if (err instanceof Error && err.message.startsWith('Esta acci')) { error.textContent = err.message; } else if (err instanceof Error && err.message === 'OfflineQueueSaved') {
         error.textContent = 'Sin red: Guardamos este movimiento en la memoria local (IndexedDB). Se sincronizará automáticamente al restablecer la conexión.';
       } else {
         setText(error, 'feedback.connectionFailed');
@@ -907,3 +958,13 @@ document.addEventListener('fluye:languagechange', () => {
     searchInput.dispatchEvent(new Event('input'));
   }
 });
+
+if (entry && !(entry.closest('#movement-dialog') instanceof HTMLDialogElement)) {
+  const mode = new URLSearchParams(window.location.search).get('modo');
+  if (['voice', 'receipt', 'manual'].includes(mode) && switchCapturePanel) {
+    switchCapturePanel(mode);
+    const target = mode === 'manual' ? entry.querySelector('input[name="amount"]')
+      : document.querySelector(`[data-capture-panel="${mode}"] button`);
+    target?.focus();
+  }
+}

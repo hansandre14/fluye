@@ -51,7 +51,8 @@
     "home": "Qallariy",
     "register": "Qelqay",
     "movements": "Qolqe kuyuykuna",
-    "logout": "Lloqsiy"
+    "logout": "Lloqsiy",
+    "budgets": "Qullqi rakiy"
   },
   "dashboard": {
     "greeting": "¡Allillanchu, {name}!",
@@ -265,10 +266,13 @@
     "next": "Qatiq raphi",
     "deleteTitle": "Qolqe kuyuyta pichay",
     "deleteBefore": "Pichayta munankichu",
-    "deleteAfter": "? 10 segundokunayuq kanki kutichinaykipaq.",
+    "deleteAfter": "? 8 segundokunayuq kanki kutichinaykipaq.",
     "subtitlePersonalOne": "{count} qolqe kuyuy · Kikinpa yupaynin",
     "subtitleProOne": "{count} qolqe kuyuy · Llank'aypa yupaynin",
-    "countOne": "{total} qolqe kuyuymanta {from}–{to} rikuchisqa"
+    "countOne": "{total} qolqe kuyuymanta {from}–{to} rikuchisqa",
+    "deleteQuestion": "¿Kay kuyuyta qulluchiy?",
+    "deleteExplanation": "Kuyuykunamanta qulluchisqa kanqa. 8 segundopi kutichiyta atinki.",
+    "deleteYes": "Arí, qulluchiy"
   },
   "auth": {
     "title": "Yaykuy | Fluye",
@@ -383,5 +387,30 @@
   "pwa": {
     "install": "Fluye churay",
     "help": "Churay / Yanapay"
+  },
+  "budgets": {
+    "total": "Llapan qullqi rakiy",
+    "spent": "{month} killapi gastasqa",
+    "available": "Puchuq qullqi",
+    "critical": "Ancha gastasqa",
+    "warning": "Qhawariy",
+    "good": "Allin",
+    "unset": "Mana tupuyuq",
+    "used": "{percent} % llamk’achisqa",
+    "remaining": "{amount} puchun",
+    "exceeded": "{amount} pasasqa",
+    "of": "{amount} qullqimanta",
+    "edit": "Allichay",
+    "set": "Tupuyta churay",
+    "noLimit": "Kay rikch’aypa qullqi rakiyninta churay.",
+    "alert": "{category}: {percent} % llamk’achisqa",
+    "hint": "Gastoykita allichay utaq tupuyta yapay.",
+    "adjust": "Tupuyta allichay",
+    "view": "Gastokunata qhaway",
+    "editTitle": "Qullqi rakiyta allichay",
+    "amount": "Killa tupuy (S/)",
+    "save": "Qullqi rakiyta waqaychay",
+    "period": "{month} · {day} p’unchay, {days} p’unchaymanta",
+    "notConfigured": "Killa qullqi rakiyniykita yupananpaq tupuykunata churay."
   }
 }

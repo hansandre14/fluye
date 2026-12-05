@@ -1,0 +1,20 @@
+---
+import { today } from '../lib/finance.js';
+const { account } = Astro.props;
+const date = today();
+---
+<dialog class="finance-dialog export-design-dialog" id="export-dialog" aria-labelledby="export-title">
+  <header class="dialog-heading"><h2 id="export-title">Exportar movimientos (CSV)</h2><button type="button" class="dialog-x" data-close-dialog aria-label="Cerrar">×</button></header>
+  <form method="get" action="/api/movimientos/exportar" data-export-form data-today={date}>
+    <input type="hidden" name="cuenta" value={account}/><input type="hidden" name="formato" value="simple"/>
+    <fieldset class="export-ranges"><legend>Rango de fechas</legend><div>{[['month','Este mes'],['last','Mes pasado'],['three','Últimos 3 meses'],['custom','Personalizado']].map(([value,label])=><button class="finance-pill" type="button" data-export-range={value} aria-pressed={String(value==='month')}>{label}</button>)}</div></fieldset>
+    <div class="field-pair"><label class="finance-field"><span>Desde</span><input type="date" name="desde" value={date.slice(0,7)+'-01'} required/></label><label class="finance-field"><span>Hasta</span><input type="date" name="hasta" value={date} required/></label></div>
+    <div class="export-preview" role="status" aria-live="polite"><strong data-export-count>Calculando movimientos…</strong><small data-export-caption></small></div>
+    <label class="export-checkbox"><input type="checkbox" name="ingresos" value="1" checked/>Incluir ingresos</label>
+    <label class="export-checkbox"><input type="checkbox" name="detalles" value="1" checked/>Incluir categoría y concepto</label>
+    <p class="export-help">El archivo se descarga en UTF-8, compatible con Excel y Google Sheets.</p>
+    <p class="finance-error" data-export-error role="alert" hidden></p>
+    <footer class="dialog-actions"><button type="button" class="finance-pill" data-close-dialog autofocus>Cancelar</button><button class="primary-button" type="submit">Descargar CSV</button></footer>
+  </form>
+</dialog>
+<script>import '../scripts/export-dialog.js';</script>

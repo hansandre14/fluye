@@ -4,6 +4,7 @@ import FinanceNotice from '../components/FinanceNotice.astro';
 import MovementDialog from '../components/MovementDialog.astro';
 import DeleteButton from '../components/DeleteButton.astro';
 import SkeletonScreen from '../components/SkeletonScreen.astro';
+import ExportDialog from '../components/ExportDialog.astro';
 import { currentUser } from '../server/auth.js';
 import { financeReturn, privacyMode } from '../server/finance-http.js';
 import { listMovements, movementById, readFilters, undoRemaining } from '../server/movements.js';
@@ -103,7 +104,7 @@ function detectMovementMethod(note = '', concept = '') {
     </form>
     <div class="history-actions">
       {!hidden && !error && <a class="finance-pill export-excel-btn" href={exportExcelUrl}>📊 Reporte Excel (.xls)</a>}
-      {!hidden && !error && <a class="finance-pill" href={exportUrl} data-i18n="history.export">{t('history.export')}</a>}
+      {!hidden && !error && <button type="button" class="finance-pill" data-open-dialog="export-dialog" data-i18n="history.export">{t('history.export')}</button>}
       <button class="primary-button" type="button" data-open-dialog="movement-dialog" data-i18n="history.new">{t('history.new')}</button>
     </div>
   </div>
@@ -126,7 +127,7 @@ function detectMovementMethod(note = '', concept = '') {
           <td><strong class:list={['amount-text', { positive: row.kind === 'ingreso' }]}>{row.kind === 'ingreso' ? '+' : '−'} {soles(row.amount, hidden)}</strong></td>
           <td><div class="row-actions">
             {!hidden && <a class="edit-action" href={withParam('editar', row.id)} data-edit-movement={JSON.stringify({ id: row.id, kind: row.kind, account: row.account, amount: (row.amount / 100).toFixed(2), concept: row.concept, category: row.category, date: row.date, note: row.note, dateLabel: dateLabel(row.date) })} aria-label={t('history.editNamed', {name: row.concept})} data-i18n-aria-label="history.editNamed" data-i18n-params={JSON.stringify({name: row.concept})} data-i18n="history.edit">{t('history.edit')}</a>}
-            <DeleteButton movementId={row.id} movementName={row.concept} label="Eliminar" variant="row" />
+            <DeleteButton movementId={row.id} movementName={row.concept} movementAmount={(row.kind === 'ingreso' ? '+ ' : '− ') + soles(row.amount, hidden)} movementMeta={dateLabel(row.date) + ' · ' + t(categoryKey(row.category))} label="Eliminar" variant="row" />
           </div></td>
         </tr>)}</tbody>
       </table>
@@ -149,15 +150,19 @@ function detectMovementMethod(note = '', concept = '') {
       </nav>}
     </footer>}
   </section>
+  {!hidden && <ExportDialog {account} />}
   <MovementDialog userId={user.id} {account} {returnTo} {movement} />
-  <dialog class="finance-dialog" id="delete-dialog" aria-labelledby="delete-title">
-    <header class="dialog-heading"><div><h2 id="delete-title" data-i18n="history.deleteTitle">{t('history.deleteTitle')}</h2><p><span data-i18n="history.deleteBefore">{t('history.deleteBefore')}</span> <strong data-delete-name></strong><span data-i18n="history.deleteAfter">{t('history.deleteAfter')}</span></p></div><button class="dialog-x" type="button" aria-label={t('common.close')} data-i18n-aria-label="common.close" data-close-dialog>×</button></header>
+  <dialog class="finance-dialog delete-confirm-dialog" id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description">
+    <div class="delete-confirm-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7" /></svg></div>
+    <h2 id="delete-title" data-i18n="history.deleteQuestion">{t('history.deleteQuestion')}</h2>
+    <p id="delete-description" data-i18n="history.deleteExplanation">{t('history.deleteExplanation')}</p>
+    <div class="delete-movement-preview"><span class="delete-movement-initial" data-delete-initial aria-hidden="true"></span><div class="delete-movement-copy"><strong data-delete-name></strong><small data-delete-meta></small></div><strong data-delete-amount></strong></div>
     <form action="/api/movimientos" method="post" data-mutation>
       <input type="hidden" name="action" value="eliminar" /><input type="hidden" name="id" value="" /><input type="hidden" name="returnTo" value={returnTo} />
       <p class="finance-error" data-form-error role="alert" hidden></p>
-      <footer class="dialog-actions">
-        <button class="finance-pill" type="button" data-close-dialog autofocus data-i18n="common.cancel">{t('common.cancel')}</button>
-        <DeleteButton label="Eliminar movimiento" variant="confirm" type="submit" />
+      <footer class="delete-confirm-actions">
+        <button class="delete-confirm-cancel" type="button" data-close-dialog autofocus data-i18n="common.cancel">{t('common.cancel')}</button>
+        <button class="delete-confirm-submit" type="submit" data-i18n="history.deleteYes">{t('history.deleteYes')}</button>
       </footer>
     </form>
   </dialog>

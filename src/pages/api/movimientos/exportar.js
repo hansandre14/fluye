@@ -26,7 +26,17 @@ export async function GET(context) {
   const format = (context.url.searchParams.get('formato') || 'csv').toLowerCase();
   const { filters, error } = readFilters(context.url.searchParams);
   if (error) return json({ message: error }, 400);
+  if (format === 'simple' && context.url.searchParams.get('ingresos') !== '1') filters.kind = 'gasto';
   const rows = await listMovements(user.id, account, filters, 1, true);
+  if (context.url.searchParams.get('vista') === 'conteo') return json({ count: rows.length, account: ACCOUNTS[account] });
+  if (format === 'simple') {
+    const details = context.url.searchParams.get('detalles') === '1';
+    const header = ['Fecha', 'Tipo', 'Cuenta', ...(details ? ['Concepto', 'Categoría'] : []), 'Monto (PEN)'];
+    const lines = [header.map(csvText).join(',')];
+    for (const row of rows) lines.push([dateLabel(row.date), KINDS[row.kind], ACCOUNTS[account], ...(details ? [row.concept, row.category] : []), ((row.kind === 'gasto' ? -1 : 1) * row.amount / 100).toFixed(2)].map(csvText).join(','));
+    return new Response('\uFEFF' + lines.join('\r\n') + '\r\n', { headers: { 'Content-Type':'text/csv; charset=utf-8', 'Content-Disposition':`attachment; filename="Fluye-${account}.csv"`, 'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff' } });
+  }
+
 
   let totalIncome = 0;
   let totalExpense = 0;

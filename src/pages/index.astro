@@ -1,161 +1,24 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Brand from '../components/Brand.astro';
-import { getLocale, createTranslator } from '../i18n/index.js';
-import { formatCurrency } from '../i18n/format.js';
-const t = createTranslator(getLocale(Astro));
-import { currentUser } from '../server/auth.js';
-import { loadEnvironment } from '../server/env.js';
-Astro.response.headers.set('Cache-Control', 'no-store');
-if (Astro.locals.user ?? await currentUser(Astro)) return Astro.redirect('/dashboard');
-const env = loadEnvironment();
-const googleClientId = process.env.GOOGLE_CLIENT_ID || env.GOOGLE_CLIENT_ID || '653170645702-d2ou1q4mlh35t2ffe5o54v5pjq26onhc.apps.googleusercontent.com';
-const accountCreated = Astro.url.searchParams.get('cuenta') === 'creada';
-const passwordReset = Astro.url.searchParams.get('clave') === 'actualizada';
-const statusKey = accountCreated ? 'auth.accountCreated' : passwordReset ? 'auth.passwordReset' : '';
-const statusMessage = statusKey ? t(statusKey) : '';
+import '../styles/welcome.css';
+const sample = [{name:'Supermercado Wong',meta:'20 may · Alimentación',amount:'− S/ 186.50'},{name:'Depósito de nómina',meta:'19 may · Ingresos',amount:'+ S/ 3,200.00'}];
+const envelopes=[['Alimentación',92,'Crítico'],['Transporte',70,'Atención'],['Vivienda',63,'Atención'],['Ocio',35,'En orden']];
 ---
-<BaseLayout title={t('auth.title')} titleKey="auth.title">
-  <main id="main-content" tabindex="-1" class="access">
-    <aside class="intro" aria-label={t('auth.know')} data-i18n-aria-label="auth.know">
-      <Brand />
-      <div class="intro-copy">
-        <h1 data-i18n="auth.introTitle">{t('auth.introTitle')}</h1>
-        <p data-i18n="auth.introDescription">{t('auth.introDescription')}</p>
-      </div>
-      <div class="daily-example" aria-label={t('auth.example', { available: formatCurrency(8700), limit: formatCurrency(15000) })} data-i18n-aria-label="auth.example" data-i18n-params={JSON.stringify({ available: formatCurrency(8700), limit: formatCurrency(15000) })}>
-        <span class="daily-label" data-i18n="auth.spendToday">{t('auth.spendToday')}</span>
-        <div class="daily-amount"><strong>{formatCurrency(8700)}</strong><span data-i18n="auth.dailyExample" data-i18n-params={JSON.stringify({ amount: formatCurrency(15000) })}>{t('auth.dailyExample', { amount: formatCurrency(15000) })}</span></div>
-        <div class="budget-bar" aria-hidden="true"><span></span></div>
-      </div>
-      <ul class="benefits">
-        <li data-i18n="auth.protected">{t('auth.protected')}</li>
-        <li data-i18n="auth.recordBenefit">{t('auth.recordBenefit')}</li>
-        <li data-i18n="auth.historyBenefit">{t('auth.historyBenefit')}</li>
-      </ul>
-    </aside>
-    <section class="login-area" aria-labelledby="login-title">
-      <div class="login-panel">
-        <header class="login-heading"><h2 id="login-title" data-i18n="auth.signInHeading">{t('auth.signInHeading')}</h2><p data-i18n="auth.welcome">{t('auth.welcome')}</p></header>
-
-        <div class="social-auth-grid" aria-label="Acceso rápido con redes sociales" data-google-client-id={googleClientId}>
-          <button type="button" class="social-auth-btn social-google" data-open-oauth="google">
-            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-              <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.8C6.2 7.2 8.9 5 12 5z"/>
-              <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.7z"/>
-              <path fill="#FBBC05" d="M5.3 14.8c-.2-.8-.4-1.8-.4-2.8s.2-2 .4-2.8L1.6 6.4C.6 8.4 0 10.6 0 12s.6 3.6 1.6 5.6l3.7-2.8z"/>
-              <path fill="#34A853" d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.1 0-5.8-2.1-6.7-5l-3.7 2.8C3.5 19.9 7.4 23 12 23z"/>
-            </svg>
-            <span>Continuar con Google</span>
-          </button>
-          <button type="button" class="social-auth-btn social-facebook" data-open-oauth="facebook">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="#1877F2" aria-hidden="true">
-              <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
-            </svg>
-            <span>Continuar con Facebook</span>
-          </button>
-        </div>
-
-        <div class="auth-divider" aria-hidden="true"><span>o ingresa con tu correo</span></div>
-
-        <form id="login-form" action="/api/auth/login" method="post" novalidate>
-          <div class="field">
-            <label for="email" data-i18n="auth.email">{t('auth.email')}</label>
-            <div class="input-wrap"><input id="email" name="email" type="email" placeholder={t('auth.emailPlaceholder')} data-i18n-placeholder="auth.emailPlaceholder" autocomplete="username" required maxlength="254" aria-describedby="email-feedback" /><span id="email-check" class="email-check" aria-hidden="true" hidden>✓</span></div>
-            <p id="email-feedback" class="field-feedback" hidden></p>
-          </div>
-          <div class="field password-field">
-            <label for="password" data-i18n="auth.password">{t('auth.password')}</label>
-            <div class="input-wrap"><input id="password" name="password" type="password" placeholder={t('auth.passwordPlaceholder')} data-i18n-placeholder="auth.passwordPlaceholder" autocomplete="current-password" required maxlength="128" aria-describedby="password-feedback" /><button id="toggle-password" type="button" aria-controls="password" aria-pressed="false" data-i18n="auth.show">{t('auth.show')}</button></div>
-            <p id="password-feedback" class="field-feedback" hidden></p>
-          </div>
-          <div class="form-options">
-            <label class="remember"><input type="checkbox" name="remember" id="remember" /> <span data-i18n="auth.remember">{t('auth.remember')}</span></label>
-            <a class="text-button" href="/recuperar" data-i18n="auth.forgot">{t('auth.forgot')}</a>
-          </div>
-          <p id="login-status" class:list={['status-message', { 'status-success': statusMessage }]} role="status" aria-live="polite" hidden={!statusMessage} data-i18n={statusKey || undefined}>{statusMessage}</p>
-          <button id="submit-login" class="primary-button" type="submit"><span class="spinner" aria-hidden="true" hidden></span><span id="submit-label" data-i18n="auth.signIn">{t('auth.signIn')}</span></button>
-          <noscript><p data-i18n="auth.noScript">{t('auth.noScript')}</p></noscript>
-        </form>
-        <p class="signup"><span data-i18n="auth.noAccount">{t('auth.noAccount')}</span> <button type="button" class="text-button" data-open-setup data-i18n="auth.create">{t('auth.create')}</button></p>
-      </div>
-    </section>
-  </main>
-
-  <dialog id="setup-dialog" aria-labelledby="setup-title">
-    <h2 id="setup-title" data-i18n="auth.create">{t('auth.create')}</h2>
-    <p data-i18n="auth.setupDescription">{t('auth.setupDescription')}</p>
-
-    <div class="social-auth-grid social-setup-grid">
-      <button type="button" class="social-auth-btn social-google" data-open-oauth="google">
-        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-          <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.8C6.2 7.2 8.9 5 12 5z"/>
-          <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.7z"/>
-          <path fill="#FBBC05" d="M5.3 14.8c-.2-.8-.4-1.8-.4-2.8s.2-2 .4-2.8L1.6 6.4C.6 8.4 0 10.6 0 12s.6 3.6 1.6 5.6l3.7-2.8z"/>
-          <path fill="#34A853" d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.1 0-5.8-2.1-6.7-5l-3.7 2.8C3.5 19.9 7.4 23 12 23z"/>
-        </svg>
-        <span>Registrarse con Google</span>
-      </button>
-      <button type="button" class="social-auth-btn social-facebook" data-open-oauth="facebook">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="#1877F2" aria-hidden="true">
-          <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
-        </svg>
-        <span>Registrarse con Facebook</span>
-      </button>
-    </div>
-
-    <div class="auth-divider" aria-hidden="true"><span>o completa tus datos</span></div>
-
-    <form id="setup-form" action="/api/auth/setup" method="post" novalidate>
-      <div class="field">
-        <label for="setup-name" data-i18n="auth.name">{t('auth.name')}</label>
-        <div class="input-wrap">
-          <input id="setup-name" name="name" autocomplete="name" placeholder="Ej. Hans Andre Perez" minlength="2" maxlength="80" required aria-describedby="setup-name-feedback" />
-          <span id="setup-name-check" class="email-check" aria-hidden="true" hidden>✓</span>
-        </div>
-        <p id="setup-name-feedback" class="field-feedback" hidden></p>
-      </div>
-
-      <div class="field">
-        <label for="setup-email" data-i18n="auth.yourEmail">{t('auth.yourEmail')}</label>
-        <div class="input-wrap">
-          <input id="setup-email" name="email" type="email" autocomplete="username" placeholder="usuario@unamba.edu.pe" maxlength="254" required aria-describedby="setup-email-feedback" />
-          <span id="setup-email-check" class="email-check" aria-hidden="true" hidden>✓</span>
-        </div>
-        <p id="setup-email-feedback" class="field-feedback" hidden></p>
-      </div>
-
-      <div class="field password-field">
-        <label for="setup-password" data-i18n="auth.choosePassword">{t('auth.choosePassword')}</label>
-        <div class="input-wrap">
-          <input id="setup-password" name="password" type="password" autocomplete="new-password" placeholder="Mínimo 10 caracteres" minlength="10" maxlength="128" aria-describedby="setup-password-help setup-password-feedback" required />
-          <button id="toggle-setup-password" class="toggle-pwd-btn" type="button" aria-controls="setup-password" aria-pressed="false" data-i18n="auth.show">{t('auth.show')}</button>
-        </div>
-        <div class="password-strength-meter" aria-live="polite">
-          <div class="strength-bars"><span data-strength-bar="1"></span><span data-strength-bar="2"></span><span data-strength-bar="3"></span></div>
-          <ul class="password-rules">
-            <li data-rule="length">○ Al menos 10 caracteres</li>
-            <li data-rule="alnum">○ Letras y números combinados</li>
-          </ul>
-        </div>
-        <p id="setup-password-help" class="password-help" data-i18n="auth.passwordHelp" hidden>{t('auth.passwordHelp')}</p>
-        <p id="setup-password-feedback" class="field-feedback" hidden></p>
-      </div>
-
-      <div class="field">
-        <label for="setup-confirm" data-i18n="auth.confirm">{t('auth.confirm')}</label>
-        <div class="input-wrap">
-          <input id="setup-confirm" name="confirm" type="password" autocomplete="new-password" placeholder="Repite tu contraseña" minlength="10" maxlength="128" required aria-describedby="setup-confirm-feedback" />
-          <span id="setup-confirm-check" class="email-check" aria-hidden="true" hidden>✓</span>
-        </div>
-        <p id="setup-confirm-feedback" class="field-feedback" hidden></p>
-      </div>
-
-      <p id="setup-status" class="status-message" role="status" hidden></p>
-      <button class="primary-button" type="submit" id="setup-submit" data-i18n="auth.saveAccount">{t('auth.saveAccount')}</button>
-      <button class="text-button setup-cancel" type="button" id="setup-cancel" data-i18n="common.cancel">{t('common.cancel')}</button>
-    </form>
-  </dialog>
-
-  <script>import '../scripts/login.js'; import '../scripts/setup.js';</script>
+<BaseLayout title="Fluye · Tu dinero, más claro" landing>
+ <div class="welcome">
+ <header class="welcome-header"><a href="/" aria-label="Fluye, inicio"><Brand /></a><nav aria-label="Conoce Fluye"><a href="#funciones">Funciones</a><a href="#como-funciona">Cómo funciona</a><a href="#preguntas">Preguntas frecuentes</a></nav><div><a class="welcome-login" href="/login">Iniciar sesión</a><a class="welcome-button" href="/login?crear=1">Crear cuenta</a></div></header>
+ <main id="main-content" tabindex="-1">
+ <section class="welcome-hero welcome-wrap"><div class="welcome-hero-copy"><span class="welcome-eyebrow">Tu alcancía, ahora más clara</span><h1>Tu dinero,<br/>más claro.<br/>Tu día, más tuyo.</h1><p>Registra tus ingresos y gastos, organiza tus presupuestos y descubre cuánto puedes gastar hoy. Para tu vida y tu trabajo.</p><div class="welcome-actions"><a class="welcome-button" href="/login?crear=1">Crear cuenta</a><a class="welcome-button secondary" href="#funciones">Conocer las funciones</a></div><small>Un primer movimiento. Una visión más clara.</small></div>
+ <div class="welcome-preview-wrap"><div class="welcome-preview"><header><div><h2>¡Hola, Hans!</h2><small>Así va tu alcancía hoy · 20 de mayo</small></div><span class="welcome-chip">Personal</span></header><div class="welcome-preview-metrics"><article><strong>Para gastar hoy</strong><b>S/ 87</b><small>de tu alcancía diaria de S/ 150</small><div class="welcome-track"><i style="width:58%"></i></div></article><div><article><small>Ingresos</small><b>S/ 6,000</b></article><article><small>Gastos</small><b>S/ 1,500</b></article></div></div><article><h3>Lo último que pasó</h3>{sample.map(row=><div class="welcome-preview-row"><span class="welcome-initial">{row.name[0]}</span><div><strong>{row.name}</strong><small>{row.meta}</small></div><b>{row.amount}</b></div>)}</article><div class="welcome-preview-methods"><a href="/login?crear=1">♩ Voz</a><a href="/login?crear=1">▣ Recibo</a><a href="/login?crear=1">＋ Manual</a></div></div><small class="welcome-demo-note">Vista de demostración · Datos de ejemplo en soles (S/)</small></div>
+ </section>
+ <section class="welcome-benefits"><div class="welcome-wrap"><article><span class="welcome-symbol">▤</span><div><h3>Decide con claridad</h3><p>Ten a la vista lo disponible para hoy, sin perder de vista el mes.</p></div></article><article><span class="welcome-symbol">✓</span><div><h3>Que no se te pase nada</h3><p>Anota ingresos y gastos de la forma que mejor vaya contigo.</p></div></article><article><span class="welcome-symbol">▥</span><div><h3>Dale un lugar a cada gasto</h3><p>Organiza por categorías y reconoce cuándo acercarte al límite.</p></div></article></div></section>
+ <section class="welcome-wrap welcome-section" id="funciones"><div class="welcome-section-heading"><div><span class="welcome-eyebrow">Menos pasos, más constancia</span><h2>Tres formas de anotarlo.<br/>Una sola visión de tu dinero.</h2></div><p>Un gasto pequeño o un ingreso importante: elige cómo registrarlo y mantén tu alcancía al día.</p></div><div class="welcome-method-cards"><article><div class="welcome-card-tag">✎ <small>A tu ritmo</small></div><div class="welcome-method-sample"><small>Gasto / Ingreso</small><p>Taxi al trabajo</p><small>Transporte</small><b>S/ 18.00</b></div><h3>Escríbelo tú</h3><p>Añade el monto, la categoría y el detalle. Tú decides qué anotar.</p><a href="/login?crear=1">Empezar un registro</a></article><article class="voice"><div class="welcome-card-tag">♩ <small>Con tus palabras</small></div><div class="welcome-method-sample"><div class="welcome-wave" aria-hidden="true">{[8,16,26,12,32,18,12,24,14,20,10].map(h=><i style={'height:'+h+'px'}></i>)}</div><strong>“Gasté 18 soles en taxi al trabajo”</strong></div><h3>Dilo en voz alta</h3><p>Dicta tu movimiento, revisa los datos reconocidos y confirma el registro.</p><a href="/login?crear=1">Conocer el registro por voz</a></article><article><div class="welcome-card-tag">▣ <small>Desde una foto</small></div><div class="welcome-method-sample"><small>Supermercado Wong</small><b>S/ 186.50</b><small>Lectura OCR · Revisa antes de guardar</small></div><h3>Dale una foto a Fluye</h3><p>Carga la foto de tu recibo. La lectura OCR te ayuda a completar los datos.</p><a href="/login?crear=1">Registrar un recibo</a></article></div><small class="welcome-demo-note left">Demostración con movimientos de ejemplo · Revisa la información antes de guardarla.</small></section>
+ <section class="welcome-budget"><div class="welcome-wrap"><div class="welcome-envelope-demo"><header><h3>Tus sobres del mes</h3><small>Mayo</small></header>{envelopes.map(([name,percent,state])=><div class={'welcome-envelope '+(Number(percent)>=90?'critical':Number(percent)>=60?'warning':'good')}><div><strong>{name}</strong><span>{state}</span><b>{percent} %</b></div><div class="welcome-track"><i style={'width:'+percent+'%'}></i></div></div>)}<small>Demostración · Porcentaje utilizado de cada presupuesto</small></div><div><span class="welcome-eyebrow">Cada categoría, su sobre</span><h2>Tus límites se entienden de un vistazo.</h2><p>Define presupuestos por categoría y compara lo que llevas gastado. Los semáforos te ayudan a identificar qué sobre necesita atención.</p><ul><li>Pon un límite a tus gastos del mes.</li><li>Reconoce las categorías que más consumen.</li><li>Decide tu siguiente gasto con más contexto.</li></ul></div></div></section>
+ <section class="welcome-wrap welcome-section"><div class="welcome-section-heading"><div><span class="welcome-eyebrow">Para la vida. Para el trabajo.</span><h2>Distintos contextos.<br/>La misma claridad.</h2></div><p>Cambia entre Personal y Profesional y consulta tus movimientos sin perder el hilo de tus finanzas.</p></div><div class="welcome-context"><div><article><h3>♙ Personal</h3><p>Compras, transporte, servicios y los ingresos de tu día a día.</p></article><article><h3>▣ Profesional</h3><p>Una vista para registrar y consultar los ingresos y gastos de tu actividad.</p></article></div><article><header><h3>Todo tiene su historia</h3><a class="welcome-chip" href="/login">Exportar CSV</a></header><div class="welcome-table"><div class="head"><span>Movimiento</span><span>Categoría</span><span>Monto</span></div>{[...sample,{name:'Suscripción Spotify',meta:'Entretenimiento',amount:'− S/ 20.90'}].map(row=><div><strong>{row.name}</strong><span>{row.meta.split('·').pop()}</span><b>{row.amount}</b></div>)}</div><small>Demostración · Consulta tus movimientos y llévalos a un archivo CSV.</small></article></div><div class="welcome-privacy"><div><strong>Tus montos, a la vista solo cuando tú quieras.</strong><p>Activa el modo privacidad para ocultar los importes mientras consultas Fluye.</p></div><div><b>S/ ••••</b><small>Modo privacidad · Demostración</small></div></div></section>
+ <section class="welcome-steps" id="como-funciona"><div class="welcome-wrap"><span class="welcome-eyebrow">Así de sencillo</span><h2>Empieza por un movimiento.</h2><div>{[['01','Crea tu cuenta','Registra tus datos y elige Personal o Profesional para empezar.'],['02','Anota tu primer movimiento','Añade un ingreso o gasto a mano, con tu voz o desde un recibo.'],['03','Encuentra tu ritmo','Revisa tu alcancía y define presupuestos para tus categorías.']].map(([n,title,copy])=><article><span>{n}</span><h3>{title}</h3><p>{copy}</p></article>)}</div></div></section>
+ <section class="welcome-faq welcome-wrap" id="preguntas"><div><span class="welcome-eyebrow">Antes de empezar</span><h2>Algunas dudas,<br/>menos vueltas.</h2><p>Lo esencial para conocer tu nueva alcancía.</p></div><div>{[['¿Cómo registro mis ingresos y gastos?','Puedes hacerlo manualmente, dictar el movimiento por voz o cargar una foto de tu recibo para leer sus datos con OCR. Revisa la información antes de guardar.'],['¿Puedo usar Fluye para mi trabajo?','Sí. Puedes cambiar entre Personal y Profesional para consultar y organizar los movimientos de cada contexto.'],['¿Puedo consultar mi información fuera de Fluye?','Puedes exportar tus movimientos en formato CSV para revisarlos en una hoja de cálculo.'],['¿Funciona sin internet?','Prepara una copia desde tu sesión con conexión. Después podrás consultar la información descargada y anotar pendientes para sincronizarlos cuando vuelva la red.']].map(([question,answer])=><details open><summary>{question}<span aria-hidden="true">＋</span></summary><p>{answer}</p></details>)}</div></section>
+ <section class="welcome-final"><div class="welcome-wrap"><div><h2>Haz espacio para lo que importa.<br/>Empieza con tu dinero.</h2><p>Tu próxima decisión puede empezar con una visión más clara.</p></div><div><a class="welcome-button" href="/login?crear=1">Crear cuenta</a><p>¿Ya tienes cuenta? <a href="/login">Iniciar sesión</a></p></div></div></section>
+ </main><footer class="welcome-footer welcome-wrap"><div><Brand /><p>Tu dinero, más claro.</p><nav aria-label="Enlaces de pie de página"><a href="#funciones">Funciones</a><a href="#como-funciona">Cómo funciona</a><a href="/login?crear=1">Crear cuenta</a><a href="/login">Iniciar sesión</a></nav></div><small>Fluye · Finanzas personales y profesionales</small><small>Las vistas del producto muestran datos de demostración.</small></footer>
+ </div>
 </BaseLayout>

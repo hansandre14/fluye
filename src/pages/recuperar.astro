@@ -15,45 +15,8 @@ Astro.response.headers.set('Cache-Control', 'no-store');
       <p id="recovery-email-feedback" class="field-feedback" hidden></p>
     </div>
 
-    <details class="smtp-config-details" data-smtp-details hidden>
-      <summary>⚙️ Configurar envío directo a bandeja Gmail (SMTP)</summary>
-      <div class="smtp-config-fields">
-        <p>Para que el correo llegue directamente a la app Gmail de tu celular/PC, pega tu <strong>Contraseña de aplicación de Google (16 letras)</strong>:</p>
-        <input type="text" name="smtpSenderEmail" placeholder="Correo remitente (ej. hperezsequeiros@gmail.com)" value="hperezsequeiros@gmail.com" />
-        <input type="password" name="smtpAppPassword" placeholder="Contraseña de aplicación de 16 letras (abcd efgh ijkl mnop)" />
-        <small><a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">Generar contraseña de aplicación en Google →</a></small>
-      </div>
-    </details>
-
-    <p class="status-message" role="status" data-recovery-status hidden></p>
+<p class="status-message" role="status" data-recovery-status hidden></p>
     <button class="primary-button" type="submit" data-i18n="recovery.send">{t('recovery.send')}</button>
   </form>
 
-  <section class="inbox-preview-card" data-email-inbox hidden aria-label="Confirmación de recuperación de contraseña">
-    <header class="inbox-preview-head">
-      <span class="inbox-badge" data-inbox-badge>📩 Código de recuperación generado</span>
-      <small data-inbox-time>Ahora</small>
-    </header>
-    <div class="inbox-meta">
-      <div><strong>Cuenta verificada:</strong> <span data-inbox-to></span></div>
-      <div><strong>Asunto:</strong> <span data-inbox-subject></span></div>
-    </div>
-    <div class="inbox-body">
-      <div class="inbox-code-box">
-        <span>Código de verificación de 6 dígitos:</span>
-        <strong data-inbox-code>------</strong>
-      </div>
-      <div class="inbox-verify-row">
-        <input type="text" inputmode="numeric" maxlength="6" placeholder="Ingresa el código de 6 dígitos" data-verify-code-input />
-        <button type="button" class="primary-button inbox-verify-btn" data-verify-code-btn>Verificar código</button>
-      </div>
-      <p class="field-feedback" data-verify-code-error hidden></p>
-      <div class="inbox-direct-action">
-        <a class="primary-button inbox-reset-link" data-inbox-link href="/restablecer">🔒 Restablecer mi contraseña ahora</a>
-        <a class="social-auth-btn" href="https://mail.google.com/mail/u/0/#inbox" target="_blank" rel="noopener" style="text-decoration:none;margin-top:4px;">
-          📬 Abrir mi bandeja de Gmail (mail.google.com)
-        </a>
-      </div>
-    </div>
-  </section>
 </RecoveryLayout>

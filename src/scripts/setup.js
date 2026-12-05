@@ -162,7 +162,7 @@ if (dialog) {
       const result = await response.json();
       if (response.ok) {
         form.reset();
-        window.location.assign('/?cuenta=creada');
+        window.location.assign('/login?cuenta=creada');
         return;
       }
       if (result.message) {
@@ -190,7 +190,7 @@ if (dialog) {
 // Integración OAuth2 oficial: Si existe GOOGLE_CLIENT_ID en .env usa el popup real de Google (accounts.google.com)
 const socialContainer = document.querySelector('[data-google-client-id]');
 const realGoogleClientId = socialContainer?.getAttribute('data-google-client-id')?.trim()
-  || '653170645702-d2ou1q4mlh35t2ffe5o54v5pjq26onhc.apps.googleusercontent.com';
+  || '';
 
 function loadGoogleGsiScript() {
   if (window.google?.accounts?.oauth2) return Promise.resolve(window.google);
@@ -249,19 +249,10 @@ for (const btn of document.querySelectorAll('[data-open-oauth]')) {
         return;
       }
     }
-    if (provider === 'facebook') {
-      const width = 480;
-      const height = 620;
-      const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - width) / 2));
-      const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - height) / 2));
-      const popup = window.open(
-        '/auth/facebook',
-        'Facebook',
-        `width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`,
-      );
-      if (!popup) window.location.assign('/auth/facebook');
-    } else {
-      showOauthError('El acceso con Google requiere conexión con Google Identity Services.');
-    }
+    showOauthError(provider === 'google'
+      ? 'El administrador debe configurar el Client ID de Google. Mientras tanto, ingresa con tu correo y contraseña.'
+      : 'Este proveedor todavía no está disponible. Ingresa con tu correo y contraseña.');
   });
 }
+
+if (dialog && new URLSearchParams(window.location.search).get('crear') === '1') dialog.showModal();

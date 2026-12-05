@@ -24,7 +24,7 @@ function worker() {
   const deleted = [];
   const ctx = {
     self: { location: { origin: 'https://fluye.test' }, clients: { claim: async () => {} }, addEventListener(type, handler) { handlers[type] = handler; } },
-    caches: { open: async () => cache, keys: async () => ['fluye-pwa-public-v0', 'another-app', 'fluye-pwa-public-v1'], delete: async (name) => { deleted.push(name); } },
+    caches: { open: async () => cache, keys: async () => ['fluye-pwa-public-v0', 'another-app', 'fluye-pwa-public-v2'], delete: async (name) => { deleted.push(name); } },
     fetch: async (request) => { requested = request; if (offline) throw Error('Offline'); return new Response('network'); },
     URL, Response,
   };

@@ -54,3 +54,27 @@ CREATE TABLE IF NOT EXISTS request_limits (
 
 SELECT DATABASE() AS esquema, VERSION() AS version_mysql;
 SHOW TABLES;
+
+
+CREATE TABLE IF NOT EXISTS category_budgets (
+  user_id CHAR(36) NOT NULL,
+  account ENUM('personal','profesional') NOT NULL,
+  period CHAR(7) NOT NULL,
+  category VARCHAR(80) NOT NULL,
+  amount INT NOT NULL CHECK (amount BETWEEN 1 AND 999999999),
+  PRIMARY KEY (user_id, account, period, category),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS user_profiles (
+ user_id CHAR(36) PRIMARY KEY,
+ first_name VARCHAR(80) NOT NULL,
+ last_name VARCHAR(80) NOT NULL DEFAULT '',
+ phone VARCHAR(30) NOT NULL DEFAULT '',
+ photo MEDIUMTEXT NULL,
+ theme ENUM('light','dark') NOT NULL DEFAULT 'light',
+ locale ENUM('es','qu') NOT NULL DEFAULT 'es',
+ budget_alerts BOOLEAN NOT NULL DEFAULT TRUE,
+ updated_at BIGINT NOT NULL,
+ FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

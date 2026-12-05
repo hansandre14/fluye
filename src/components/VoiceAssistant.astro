@@ -1,0 +1,26 @@
+---
+import '../styles/voice-assistant.css';
+const {account} = Astro.props;
+---
+<aside class="voice-assistant" data-voice-assistant data-account={account} aria-label="Navegación por voz">
+ <section class="assistant-panel" id="assistant-panel" data-assistant-panel aria-labelledby="assistant-title" hidden>
+  <header><strong id="assistant-title">Navegación por voz</strong><button type="button" data-assistant-close aria-label="Cerrar navegación por voz"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+  <p>Di adónde quieres ir. Por ejemplo: «Quiero ver movimientos».</p>
+  <div class="assistant-voice-visual">
+    <button type="button" class="assistant-listen assistant-mic-orb" data-assistant-mic aria-pressed="false" aria-label="Iniciar escucha"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v4"/></svg></button>
+    <strong class="assistant-mic-label" data-assistant-mic-label>Hablar ahora</strong>
+    <div class="assistant-volume-bars" data-assistant-bars aria-hidden="true">{Array.from({length:13},()=> <i></i>)}</div>
+    <meter class="visually-hidden" data-assistant-live-level min="0" max="100" value="0" aria-label="Intensidad de la voz"></meter>
+    <small class="assistant-volume-caption" data-assistant-volume-caption>Intensidad de tu voz</small>
+  </div>
+  <p role="status" aria-live="polite" data-assistant-status>Pulsa el micrófono para hablar en español.</p>
+  <p class="assistant-transcript" data-assistant-transcript></p>
+  <button type="button" class="assistant-device-test" data-assistant-device-test>Comprobar micrófono</button>
+  <meter class="assistant-audio-meter" data-assistant-meter min="0" max="100" value="0" aria-label="Nivel de audio del micrófono" hidden></meter>
+  <div class="assistant-examples"><button type="button" data-assistant-example="Quiero ver movimientos">Movimientos</button><button type="button" data-assistant-example="Llévame a presupuestos">Presupuestos</button><button type="button" data-assistant-example="Ir al inicio">Inicio</button><button type="button" data-assistant-example="Abre mi perfil">Perfil</button><button type="button" data-assistant-example="Cambia a modo oscuro">Modo oscuro</button></div>
+  <form><label for="assistant-command">También puedes escribir el comando</label><div><input id="assistant-command" name="command" maxlength="250" autocomplete="off" required/><button type="submit">Ir</button></div></form>
+  <small>Escucha solo al activarlo. Tu navegador puede procesar el audio mediante su servicio de voz. Fluye no guarda el audio. Permite navegar y cambiar la apariencia. No elimina ni guarda movimientos.</small>
+ </section>
+ <button class="assistant-bubble" type="button" data-assistant-toggle aria-expanded="false" aria-controls="assistant-panel" aria-label="Abrir navegación por voz"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v4"/></svg></button>
+</aside>
+<script>import '../scripts/voice-assistant.js';</script>

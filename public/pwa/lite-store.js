@@ -1,0 +1,16 @@
+const DB='fluye_lite_v1';
+async function open(){return new Promise((resolve,reject)=>{const q=indexedDB.open(DB,1);q.onupgradeneeded=()=>q.result.createObjectStore('records');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});}
+async function read(key){const db=await open();try{return await new Promise((resolve,reject)=>{const q=db.transaction('records').objectStore('records').get(key);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});}finally{db.close();}}
+async function update(key,change){const db=await open();try{return await new Promise((resolve,reject)=>{const tx=db.transaction('records','readwrite'),store=tx.objectStore('records');let result;const q=store.get(key);q.onsuccess=()=>{try{result=change(q.result);if(result===undefined)store.delete(key);else store.put(result,key);}catch(e){tx.abort();reject(e);}};tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('No se pudo guardar.'));});}finally{db.close();}}
+export const activeUser=()=>read('active');
+export async function bindUser(id){if(!id)throw Error('Inicia sesi\u00f3n.');await update('active',()=>id);}
+export const getRecord=id=>read('user:'+id);
+export async function putSnapshot(snapshot){await update('user:'+snapshot.userId,old=>({...old,userId:snapshot.userId,snapshot,pending:old?.pending||[]}));await bindUser(snapshot.userId);}
+export async function saveDraft(id,draft){await update('user:'+id,old=>({...old,userId:id,draft,pending:old?.pending||[]}));}
+export async function getDraft(id){return (await getRecord(id))?.draft||null;}
+export async function clearDraft(id){await update('user:'+id,old=>old?{...old,draft:null}:undefined);}
+export async function enqueue(id,item){if(!id||item.action!=='crear')throw Error('Solo puedes crear movimientos nuevos sin red.');const record=await update('user:'+id,old=>{const pending=(old?.pending||[]).filter(p=>p.id!==item.id);pending.push({...item,id:item.id||crypto.randomUUID(),queuedAt:Date.now()});return {...old,userId:id,pending};});return record.pending.at(-1);}
+export async function clearUser(id){await update('user:'+id,()=>undefined);if(await activeUser()===id)await update('active',()=>undefined);}
+export async function sync(id){const work=async()=>{
+ const response=await fetch('/api/offline?identity=1',{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!response.ok)throw Error('Con\u00e9ctate e inicia sesi\u00f3n para sincronizar.');if((await response.json()).userId!==id)throw Error('Inicia sesi\u00f3n con el usuario original de los pendientes.');let synced=0;
+ for(const item of (await getRecord(id))?.pending||[]){const body=new FormData();for(const [k,v]of Object.entries(item))if(k!=='queuedAt')body.set(k,String(v));const res=await fetch('/api/movimientos',{method:'POST',headers:{Accept:'application/json'},body,signal:AbortSignal.timeout(12000)});if(!res.ok){const data=await res.json().catch(()=>({}));throw Error(data.message||'No se pudo sincronizar. Los pendientes siguen guardados.');}await update('user:'+id,old=>({...old,pending:(old?.pending||[]).filter(p=>p.id!==item.id)}));synced++;}return {synced};};return navigator.locks?navigator.locks.request('fluye-sync-'+id,work):work();}

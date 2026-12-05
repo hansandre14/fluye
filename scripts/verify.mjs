@@ -57,7 +57,7 @@ async function start() {
   server = spawn(process.execPath, ['dist/server/entry.mjs'], {
     cwd: project,
     env: {
-      ...process.env, HOST: '127.0.0.1', PORT: String(port),
+      ...process.env, HOST: '127.0.0.1', PORT: String(port), GOOGLE_CLIENT_ID: 'fluye-test.apps.googleusercontent.com',
       FLUYE_PUBLIC_ORIGIN: origin, FLUYE_SMTP_HOST: '127.0.0.1',
       FLUYE_SMTP_PORT: String(smtpPort), FLUYE_SMTP_FROM: 'Fluye QA <qa@fluye.local>', FLUYE_SMTP_LOCAL: '1',
     },
@@ -140,7 +140,8 @@ try {
   const header = correct.headers.get('set-cookie');
   assert.match(header, /HttpOnly/i); assert.match(header, /SameSite=Lax/i);
   assert.doesNotMatch(header, /Max-Age|Expires=/i, 'Sin Recordarme, la cookie debe terminar con el navegador.');
-  assert.equal((await get('/', firstCookie)).status, 302);
+  assert.equal((await get('/', firstCookie)).status, 200);
+  assert.equal((await get('/login', firstCookie)).status, 302);
   const authorized = await get('/acceso-verificado', firstCookie);
   assert.equal(authorized.status, 200);
   assert.match(await authorized.text(), /Cuenta QA/);
@@ -259,7 +260,13 @@ try {
   const unknown = await requestRecovery('desconocido@fluye.local');
   assert.equal(actual.status, 202);
   assert.equal(unknown.status, 202);
-  assert.deepEqual(await actual.json(), await unknown.json());
+  const recoveryResponse = await actual.json();
+  assert.deepEqual(recoveryResponse, await unknown.json());
+  assert.deepEqual(Object.keys(recoveryResponse), ['message'], 'Nunca revelar tokens ni enlaces en la respuesta publica.');
+  assert.equal((await post('/api/auth/oauth', { provider: 'google', name: 'Suplantacion', email })).status, 401);
+  const forged = 'e30.' + Buffer.from(JSON.stringify({ email, email_verified: true, sub: 'forged' })).toString('base64url') + '.forged';
+  assert.equal((await post('/api/auth/oauth', { provider: 'google', credential: forged })).status, 401);
+  assert.equal((await post('/api/auth/oauth', { provider: 'facebook', name: 'Suplantacion', email })).status, 400);
   assert.equal((await requestRecovery(email)).status, 202);
   async function emailToken(index) {
     for (let i = 0; i < 80 && !inbox[index]; i++) await delay(50);

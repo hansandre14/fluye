@@ -1,8 +1,8 @@
 /* Fluye PWA v1: only public, explicitly listed resources enter Cache Storage. */
-const CACHE = 'fluye-pwa-public-v1';
+const CACHE = 'fluye-pwa-public-v2';
 const PUBLIC_FILES = [
   '/offline.html', '/instalar.html', '/pwa/offline.css', '/pwa/offline.js',
-  '/manifest.webmanifest', '/icons/fluye.svg', '/icons/fluye-192.png',
+  '/pwa/lite-store.js', '/manifest.webmanifest', '/icons/fluye.svg', '/icons/fluye-192.png',
   '/icons/fluye-512.png', '/icons/fluye-maskable-512.png', '/icons/apple-touch-icon.png',
 ];
 self.addEventListener('install', (event) => {
@@ -38,3 +38,6 @@ self.addEventListener('fetch', (event) => {
     })());
   }
 });
+
+// Activated explicitly by the user preparing the new offline mode.
+self.addEventListener('message',event=>{if(event.data?.type==='ACTIVATE_LITE')self.skipWaiting();});

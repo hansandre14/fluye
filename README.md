@@ -38,8 +38,8 @@ fluye/
 ## Ejecución rápida (compatible entre compañeros sin tocar configuración)
 
 El módulo [`src/server/database.js`](./src/server/database.js) detecta automáticamente la configuración local de MySQL al iniciar:
-- **PC 1**: `127.0.0.1:3307` (usuario y contraseña en tu `.env` local).
-- **PC 2**: `127.0.0.1:3308` (usuario y contraseña en tu `.env` local).
+- **PC 1**: `127.0.0.1:3307` (`user: root`, `password: 74042894`)
+- **PC 2**: `127.0.0.1:3306` (`user: root`, `password: mysqlhc`)
 
 1. Instalar dependencias (solo la primera vez):
    ```bash
@@ -49,7 +49,7 @@ El módulo [`src/server/database.js`](./src/server/database.js) detecta automát
    ```bash
    npm run dev
    ```
-3. Abrir en el navegador: `http://127.0.0.1:4321`
+3. Abrir en el navegador: `http://127.0.0.1:3001`
 
 ## Actividad práctica 17 · Español y quechua
 
@@ -61,4 +61,29 @@ Modo Alto contraste persistente, navegación por teclado y depuración visual. [
 
 ## Primera versión PWA
 
-Aplicación instalable con pantalla pública sin conexión. Compilar con `npm run build`, iniciar con `npm start` y abrir `http://127.0.0.1:4321/`. La lógica financiera requiere servidor y MySQL. El service worker se habilita solo en producción. Guía: [PWA v1](docs/PWA-V1.html).
+Aplicación instalable con pantalla pública sin conexión. Compilar con `npm run build`, iniciar con `npm start` y abrir `http://127.0.0.1:3001/`. La lógica financiera requiere servidor y MySQL. El service worker se habilita solo en producción. Guía: [PWA v1](docs/PWA-V1.html).
+
+## Modo sin conexión (Fluye Lite)
+
+Inicia sesión con conexión y pulsa **Actualizar copia sin conexión**. Después abre **Modo sin conexión** para consultar saldos, hasta 300 movimientos por cuenta y presupuestos, o registrar movimientos nuevos pendientes. La copia se guarda en IndexedDB por usuario; es accesible en ese navegador, por lo que no debe prepararse en equipos compartidos. La sincronización verifica la sesión original y conserva un UUID para evitar duplicados. No se permite iniciar sesión, editar, eliminar ni exportar sin servidor. Los pendientes no alteran los saldos descargados hasta sincronizar. El navegador debe mantener su almacenamiento local.
+
+Antes de cerrar sesión se deben sincronizar los pendientes; al salir se elimina la copia local de ese usuario. Las antiguas colas sin identificador de usuario no se sincronizan automáticamente para no atribuirlas a otra cuenta. Se mantienen intactas en el almacenamiento anterior.
+
+
+### Correo y acceso con Google
+
+El acceso con correo y contraseña utiliza las cuentas registradas en Fluye. Para recuperar la contraseña, configura en el `.env` privado del servidor:
+
+```dotenv
+FLUYE_PUBLIC_ORIGIN=http://127.0.0.1:3001
+FLUYE_SMTP_HOST=smtp.gmail.com
+FLUYE_SMTP_PORT=465
+FLUYE_SMTP_USER=hperezsequeiros@gmail.com
+FLUYE_SMTP_PASSWORD=CONTRASENA_DE_APLICACION_DE_GMAIL
+FLUYE_SMTP_FROM=Fluye <hperezsequeiros@gmail.com>
+GOOGLE_CLIENT_ID=CLIENT_ID_DEL_PROYECTO_GOOGLE
+```
+
+Gmail requiere verificación en dos pasos y una contraseña de aplicación; no uses la contraseña habitual. El enlace de recuperación llega únicamente al correo, vence en 15 minutos y sirve una sola vez. Nunca publiques `.env`. Al publicar Fluye, cambia `FLUYE_PUBLIC_ORIGIN` por su URL HTTPS accesible para los usuarios.
+
+Quien administra Google Cloud debe editar el cliente OAuth de tipo Aplicación web y añadir, en Orígenes de JavaScript autorizados, `http://localhost:3001` y `http://127.0.0.1:3001` (sin rutas). Copia su Client ID en `GOOGLE_CLIENT_ID`. Si la aplicación está en pruebas, añade las cuentas autorizadas como usuarios de prueba. Reinicia el servidor después de modificar `.env`; para producción vuelve a compilar. El servidor verifica el token y su audiencia antes de crear una sesión. El Client Secret no se necesita para este flujo de popup.

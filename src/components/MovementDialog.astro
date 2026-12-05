@@ -50,20 +50,14 @@ const quickCategories = [
     </button>
   </div>
 
-  <div class="smart-capture-panel" data-capture-panel="voice" hidden>
-    <div class="capture-panel-head">
-      <div>
-        <strong>🎙️ Dictado inteligente por voz</strong>
-        <p>Di por ejemplo: <em>«Gasté 45 soles en almuerzo ejecutivo»</em> o <em>«Cobré 1200 soles de honorarios»</em>.</p>
-      </div>
-      <button type="button" class="primary-button capture-mic-btn" data-start-voice>
-        <span data-voice-icon aria-hidden="true">🎙️</span>
-        <span data-voice-btn-label>Hablar ahora</span>
-      </button>
-    </div>
-    <p class="capture-status" data-voice-status role="status" aria-live="polite">
-      Pulsa «Hablar ahora» y dicta el monto y concepto en voz alta.
-    </p>
+  <div class="smart-capture-panel voice-design-panel" data-capture-panel="voice" hidden>
+    <button type="button" class="voice-orb" data-start-voice aria-label="Iniciar o detener dictado"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v4"/></svg></button>
+    <strong class="voice-listening" data-voice-btn-label>Hablar ahora</strong>
+    <p class="capture-status" data-voice-status role="status" aria-live="polite">Di el monto, el concepto y cuándo fue.</p>
+    <div class="voice-wave" aria-hidden="true">{[12,24,36,18,44,26,16,32,20,38,14,24,10].map(h=><i style={'height:'+h+'px'}></i>)}</div>
+    <div class="voice-transcript"><small>Lo que entendimos</small><p data-voice-transcript>Tu dictado aparecerá aquí.</p></div>
+    <div class="voice-results" data-voice-results hidden><span data-voice-result-amount></span><span data-voice-result-category></span><span data-voice-result-date></span></div>
+    <footer class="voice-design-actions"><button type="button" class="finance-pill" data-toggle-capture="manual">Escribir a mano</button><button type="button" class="primary-button" data-use-voice disabled>Usar esto</button></footer>
   </div>
 
   <div class="smart-capture-panel" data-capture-panel="receipt" hidden>

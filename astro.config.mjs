@@ -17,12 +17,13 @@ if (origin?.protocol === 'https:') {
 
 export default defineConfig({
   output: 'server',
-  server: { host: true, port: 4321 },
+  server: { host: true, port: 3001 },
   adapter: node({ mode: 'standalone', bodySizeLimit: 8192 }),
   vite: {
     plugins: [tailwindcss()],
     server: {
       allowedHosts: true,
+      strictPort: true,
     },
   },
   security: { checkOrigin: false, allowedDomains },

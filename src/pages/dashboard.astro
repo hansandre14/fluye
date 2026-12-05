@@ -65,7 +65,7 @@ const quickTemplates = isPro
 <FinanceLayout title={t(titleKey, titleParams)} subtitle={t(subtitleKey, subtitleParams)} {titleKey} {titleParams} {subtitleKey} {subtitleParams} {user} {account} {hidden} page="/dashboard" {returnTo}>
   <FinanceNotice code={Astro.url.searchParams.get('aviso')} {returnTo} />
   <SkeletonScreen variant="dashboard" rows={5} />
-  <div class="dashboard-grid" data-skeleton-content>
+  <div class="dashboard-grid dashboard-home-grid" data-skeleton-content>
     <div class="dashboard-column">
       <section class="finance-card spending-hero" aria-labelledby="spending-title">
         <div class="spending-top"><h2 id="spending-title" data-i18n={isPro ? 'dashboard.businessBudget' : 'dashboard.spendToday'}>{t(isPro ? 'dashboard.businessBudget' : 'dashboard.spendToday')}</h2>
@@ -107,18 +107,18 @@ const quickTemplates = isPro
       <section class="finance-card quick-add">
         <h2 data-i18n="dashboard.whatToRecord">{t('dashboard.whatToRecord')}</h2>
         <div class="quick-capture-trio" role="group" aria-label="Modos de registro">
-          <button type="button" class="quick-tile active-tile quick-mode-btn" data-open-dialog="movement-dialog" data-capture-mode="voice">
+          <a class="quick-tile active-tile quick-mode-btn" href={'/registro?cuenta=' + account + '&modo=voice'} data-open-dialog="movement-dialog" data-capture-mode="voice">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
             <span><strong>Voz</strong><small>Dictar monto y gasto</small></span>
-          </button>
-          <button type="button" class="quick-tile quick-mode-btn" data-open-dialog="movement-dialog" data-capture-mode="receipt">
+          </a>
+          <a class="quick-tile quick-mode-btn" href={'/registro?cuenta=' + account + '&modo=receipt'} data-open-dialog="movement-dialog" data-capture-mode="receipt">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
             <span><strong>Recibo</strong><small>Escanear foto o boleta</small></span>
-          </button>
-          <button type="button" class="quick-tile quick-mode-btn" data-open-dialog="movement-dialog" data-capture-mode="manual">
+          </a>
+          <a class="quick-tile quick-mode-btn" href={'/registro?cuenta=' + account + '&modo=manual'} data-open-dialog="movement-dialog" data-capture-mode="manual">
             <span class="quick-icon" aria-hidden="true">+</span>
             <span><strong data-i18n="dashboard.manualEntry">{t('dashboard.manualEntry')}</strong><small data-i18n={isPro ? 'dashboard.manualBusiness' : 'dashboard.manualPersonal'}>{t(isPro ? 'dashboard.manualBusiness' : 'dashboard.manualPersonal')}</small></span>
-          </button>
+          </a>
         </div>
         <div class="dashboard-quick-chips" aria-label={t('registro.quickTemplates')} data-i18n-aria-label="registro.quickTemplates">
           {quickTemplates.map((tpl) => (

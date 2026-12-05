@@ -1,0 +1,50 @@
+---
+import FinanceLayout from '../layouts/FinanceLayout.astro';
+import FinanceNotice from '../components/FinanceNotice.astro';
+import { currentUser } from '../server/auth.js';
+import { privacyMode } from '../server/finance-http.js';
+import { monthlyBudgets } from '../server/budgets.js';
+import { getProfile } from '../server/profile.js';
+import { accountFrom, soles } from '../lib/finance.js';
+import { getLocale, createTranslator, categoryKey } from '../i18n/index.js';
+Astro.response.headers.set('Cache-Control', 'no-store');
+const user = Astro.locals.user ?? await currentUser(Astro);
+if (!user) return Astro.redirect('/');
+const locale = getLocale(Astro);
+const t = createTranslator(locale);
+const account = accountFrom(Astro.url.searchParams.get('cuenta'));
+const hidden = privacyMode(Astro.cookies);
+const data = await monthlyBudgets(user.id, account);
+const returnTo = '/presupuestos?cuenta=' + account;
+const month = new Intl.DateTimeFormat(locale + '-PE', {month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(data.date + 'T12:00:00Z'));
+const day = Number(data.date.slice(8));
+const days = new Date(Date.UTC(Number(data.date.slice(0,4)), Number(data.date.slice(5,7)), 0)).getUTCDate();
+const subtitleParams = {month, day, days};
+const profilePrefs = await getProfile(user);
+const alert = data.rows.filter(row => profilePrefs.budget_alerts && row.limit && row.percent >= 85).sort((a,b) => b.percent-a.percent)[0];
+const historyLink = (category) => '/movimientos?' + new URLSearchParams({cuenta:account, categoria:category, tipo:'gasto', desde:data.period + '-01', hasta:data.date});
+---
+<FinanceLayout title={t('layout.budgets')} titleKey="layout.budgets" subtitle={t('budgets.period',subtitleParams)} subtitleKey="budgets.period" {subtitleParams} {user} {account} {hidden} page="/presupuestos" {returnTo}>
+  <FinanceNotice code={Astro.url.searchParams.get('aviso')} {returnTo} />
+  <section class="budget-summary" aria-label={t('layout.budgets')}>
+    <article class="finance-card"><span data-i18n="budgets.total">{t('budgets.total')}</span><strong>{soles(data.total, hidden)}</strong></article>
+    <article class="finance-card"><span data-i18n="budgets.spent" data-i18n-params={JSON.stringify({month})}>{t('budgets.spent',{month})}</span><strong>{soles(data.spent, hidden)}</strong></article>
+    <article class="finance-card"><span data-i18n="budgets.available">{t('budgets.available')}</span><strong class="budget-available">{soles(data.total-data.spent, hidden)}</strong></article>
+  </section>
+  {!data.total && <p class="budget-unconfigured" data-i18n="budgets.notConfigured">{t('budgets.notConfigured')}</p>}
+  <section class="budget-grid" aria-label={t('layout.budgets')}>
+    {data.rows.map((row,index) => <article class={'finance-card budget-card budget-' + row.state}>
+      <header><h2 data-i18n={categoryKey(row.category)}>{t(categoryKey(row.category))}</h2><span class="budget-state" data-i18n={'budgets.'+row.state}>{t('budgets.'+row.state)}</span></header>
+      <div class="budget-amount"><strong>{soles(row.spent, hidden)}</strong><span data-i18n="budgets.of" data-i18n-params={JSON.stringify({amount:soles(row.limit,hidden)})}>{t('budgets.of',{amount:soles(row.limit,hidden)})}</span></div>
+      {!hidden && <progress value={Math.min(100,row.percent)} max="100" aria-label={t(categoryKey(row.category))}></progress>}
+      <footer><div>{!hidden && row.limit > 0 ? <><p class="budget-percent" data-i18n="budgets.used" data-i18n-params={JSON.stringify({percent:row.percent})}>{t('budgets.used',{percent:row.percent})}</p><p class="budget-remaining" data-i18n={row.remaining<0?'budgets.exceeded':'budgets.remaining'} data-i18n-params={JSON.stringify({amount:soles(Math.abs(row.remaining),hidden)})}>{t(row.remaining<0?'budgets.exceeded':'budgets.remaining',{amount:soles(Math.abs(row.remaining),hidden)})}</p></> : !hidden && <p class="budget-remaining" data-i18n="budgets.noLimit">{t('budgets.noLimit')}</p>}</div><button type="button" class="finance-pill budget-edit" data-open-dialog={'budget-dialog-'+index} data-i18n={row.limit?'budgets.edit':'budgets.set'}>{t(row.limit?'budgets.edit':'budgets.set')}</button></footer>
+    </article>)}
+  </section>
+  {alert && !hidden && <aside class="budget-alert" role="status"><span class="budget-alert-icon" aria-hidden="true">!</span><div><strong data-i18n="budgets.alert" data-i18n-params={JSON.stringify({category:t(categoryKey(alert.category)),percent:alert.percent})}>{t('budgets.alert',{category:t(categoryKey(alert.category)),percent:alert.percent})}</strong><p data-i18n="budgets.hint">{t('budgets.hint')}</p></div><button class="primary-button" type="button" data-open-dialog={'budget-dialog-'+data.rows.indexOf(alert)} data-i18n="budgets.adjust">{t('budgets.adjust')}</button><a class="finance-pill" href={historyLink(alert.category)} data-i18n="budgets.view">{t('budgets.view')}</a></aside>}
+  {data.rows.map((row,index) => <dialog class="finance-dialog" id={'budget-dialog-'+index} aria-labelledby={'budget-title-'+index}>
+    <header class="dialog-heading"><div><h2 id={'budget-title-'+index} data-i18n="budgets.editTitle">{t('budgets.editTitle')}</h2><p data-i18n={categoryKey(row.category)}>{t(categoryKey(row.category))}</p></div><button class="dialog-x" type="button" data-close-dialog aria-label={t('common.close')}>×</button></header>
+    <form method="post" action="/api/preferencias" data-mutation><input type="hidden" name="action" value="category-budget"/><input type="hidden" name="account" value={account}/><input type="hidden" name="category" value={row.category}/><input type="hidden" name="returnTo" value={returnTo}/>
+      <label class="finance-field"><span data-i18n="budgets.amount">{t('budgets.amount')}</span><span class="money-input"><span aria-hidden="true">S/</span><input name="amount" inputmode="decimal" value={row.limit&&!hidden?(row.limit/100).toFixed(2):''} placeholder="0.00" required maxlength="10" pattern="[0-9]{1,7}([.,][0-9]{1,2})?"/></span></label><p class="finance-error" data-form-error role="alert" hidden></p><footer class="dialog-actions"><button class="finance-pill" type="button" data-close-dialog autofocus data-i18n="common.cancel">{t('common.cancel')}</button><button class="primary-button" type="submit" data-i18n="budgets.save">{t('budgets.save')}</button></footer>
+    </form>
+  </dialog>)}
+</FinanceLayout>

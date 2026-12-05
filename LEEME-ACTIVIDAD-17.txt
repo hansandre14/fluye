@@ -8,7 +8,7 @@ FLUYE · ACTIVIDAD PRÁCTICA 17
 4. Abre PowerShell en esa carpeta y ejecuta:
    npm ci
    npm run dev
-5. Abre http://127.0.0.1:4321 e inicia sesión con tu cuenta habitual.
+5. Abre http://127.0.0.1:3001 e inicia sesión con tu cuenta habitual.
 6. En el encabezado selecciona Español o Quechua · Qheswa.
    La selección se conserva al navegar y los formularios no pierden sus datos.
 7. Para comprobar los diccionarios ejecuta:

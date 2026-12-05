@@ -2,7 +2,7 @@ import { one, query } from './database.js';
 import { ACCOUNTS, ALL_CATEGORIES, CATEGORIES, KINDS, cents, today, validDate } from '../lib/finance.js';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const UNDO_MS = 10000;
+export const UNDO_MS = 8000;
 const PAGE_SIZE = 6;
 const value = (data, key) => typeof data.get(key) === 'string' ? data.get(key).trim() : '';
 

@@ -51,7 +51,8 @@
     "home": "Inicio",
     "register": "Registrar",
     "movements": "Movimientos",
-    "logout": "Salir"
+    "logout": "Salir",
+    "budgets": "Presupuestos"
   },
   "dashboard": {
     "greeting": "¡Hola, {name}!",
@@ -139,7 +140,7 @@
     "haptic": "Vibración",
     "audioUnavailable": "(no disponible)",
     "audioDisabled": "Sonido no disponible. Puedes continuar sin él.",
-    "deleteRequested": "Eliminación solicitada. Tienes 10 segundos para deshacer."
+    "deleteRequested": "Eliminación solicitada. Tienes 8 segundos para deshacer."
   },
   "notice": {
     "created": "Movimiento guardado correctamente.",
@@ -265,10 +266,13 @@
     "next": "Página siguiente",
     "deleteTitle": "Eliminar movimiento",
     "deleteBefore": "¿Quieres eliminar",
-    "deleteAfter": "? Tendrás 10 segundos para deshacerlo.",
+    "deleteAfter": "? Tendrás 8 segundos para deshacerlo.",
     "subtitlePersonalOne": "{count} movimiento · Cuenta personal",
     "subtitleProOne": "{count} movimiento · Cuenta profesional",
-    "countOne": "Mostrando {from}–{to} de {total} movimiento"
+    "countOne": "Mostrando {from}–{to} de {total} movimiento",
+    "deleteQuestion": "¿Eliminar este movimiento?",
+    "deleteExplanation": "Se quitará de Movimientos y de tus sobres. Podrás deshacerlo durante 8 segundos.",
+    "deleteYes": "Sí, eliminar"
   },
   "auth": {
     "title": "Inicia sesión | Fluye",
@@ -383,5 +387,30 @@
   "pwa": {
     "install": "Instalar Fluye",
     "help": "Instalar / Ayuda"
+  },
+  "budgets": {
+    "total": "Presupuesto total",
+    "spent": "Gastado en {month}",
+    "available": "Disponible",
+    "critical": "Crítico",
+    "warning": "Atención",
+    "good": "En orden",
+    "unset": "Sin límite",
+    "used": "{percent} % usado",
+    "remaining": "Te quedan {amount}",
+    "exceeded": "Excedido en {amount}",
+    "of": "de {amount}",
+    "edit": "Editar",
+    "set": "Definir límite",
+    "noLimit": "Define un presupuesto para esta categoría.",
+    "alert": "{category} va al {percent} % de su presupuesto",
+    "hint": "Ajusta tus gastos o aumenta el límite de esta categoría.",
+    "adjust": "Ajustar límite",
+    "view": "Ver gastos",
+    "editTitle": "Editar presupuesto",
+    "amount": "Límite mensual (S/)",
+    "save": "Guardar presupuesto",
+    "period": "{month} · día {day} de {days}",
+    "notConfigured": "Define los límites de tus categorías para calcular tu presupuesto mensual."
   }
 }

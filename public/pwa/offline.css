@@ -9,3 +9,5 @@ a,button{font:inherit;overflow-wrap:anywhere}.actions a,.actions button{display:
 .note{border-left:4px solid #075e58;padding-left:16px}#retry-status:empty{display:none}button:disabled{opacity:.7;cursor:wait}
 @media(prefers-color-scheme:dark){:root{color:#f8fafc;background:#0b1117;color-scheme:dark}main{background:#15202b;border-color:#b8c9ca}a{color:#99f6e4}.actions .secondary{background:#15202b;color:#99f6e4;border-color:#99f6e4}a:focus-visible,button:focus-visible{outline-color:#fff}}
 @media(forced-colors:active){main,.actions a,.actions button{border:2px solid CanvasText}}
+
+[hidden]{display:none!important}#entry label{display:grid;gap:6px;margin:14px 0}input,select,textarea{font:inherit;min-height:44px;padding:8px;border:1px solid #64716f;border-radius:10px;max-width:100%;min-width:0}li{overflow-wrap:anywhere}#history,#budget-list{padding-left:20px}main{max-width:900px}

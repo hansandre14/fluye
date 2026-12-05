@@ -1,15 +1,12 @@
-const retry = document.querySelector('[data-retry]');
-retry?.addEventListener('click', async () => {
-  const status = document.getElementById('retry-status');
-  retry.disabled = true;
-  status.textContent = 'Comprobando conexión con Fluye…';
-  try {
-    const response = await fetch('/api/health', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
-    if (!response.ok) throw new Error('Servidor no disponible');
-    // location.reload preserves the original requested path and its query.
-    window.location.reload();
-  } catch {
-    status.textContent = 'Fluye todavía no está disponible. Revisa la conexión y que el servidor y MySQL estén encendidos.';
-    retry.disabled = false;
-  }
-});
+import {activeUser,getRecord,putSnapshot,enqueue,sync} from './lite-store.js';
+const $=s=>document.querySelector(s),say=t=>{$('#status').textContent=t;};let userId,record,account='personal',syncing=false;
+const money=c=>new Intl.NumberFormat('es-PE',{style:'currency',currency:'PEN'}).format(Number(c||0)/100);
+function today(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Lima',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;}
+function item(list,text){const li=document.createElement('li');li.textContent=text;list.append(li);}
+function render(){const snapshot=record?.snapshot;if(!snapshot){say('Primero inicia sesi\u00f3n con red y pulsa Actualizar copia sin conexi\u00f3n.');return;}$('#app').hidden=false;$('#identity').textContent=snapshot.name+' - Copia: '+new Date(snapshot.downloadedAt).toLocaleString('es-PE');const data=snapshot.accounts[account],pending=(record.pending||[]).filter(p=>p.account===account);$('#pending').textContent=pending.length+' movimientos pendientes en esta cuenta.';$('#summary').replaceChildren();const h=document.createElement('h2');h.textContent='Resumen descargado';$('#summary').append(h);for(const [label,value]of [['Saldo',data.summary.balance],['Ingresos del mes',data.summary.income],['Gastos del mes',data.summary.expenses]]){const p=document.createElement('p');p.textContent=label+': '+money(value);$('#summary').append(p);}$('#history').replaceChildren();for(const row of data.rows)item($('#history'),row.date+' - '+row.concept+' - '+(row.kind==='gasto'?'-':'+')+money(row.amount));for(const row of pending)item($('#history'),'PENDIENTE - '+row.date+' - '+row.concept+' - '+row.amount+' soles');$('#budget-list').replaceChildren();for(const row of data.budgets.rows)item($('#budget-list'),row.category+': '+money(row.spent)+' de '+money(row.limit)+(row.limit?'':' (sin l\u00edmite)'));}
+function categories(){const select=$('#entry [name=category]');select.replaceChildren();for(const label of record.snapshot.categories[$('#entry [name=kind]').value]){const option=document.createElement('option');option.value=label;option.textContent=label;select.append(option);}}
+async function refresh(){record=await getRecord(userId);render();}
+async function synchronize(){if(syncing||!userId)return;syncing=true;$('#sync').disabled=true;say('Comprobando sesi\u00f3n y sincronizando...');try{const result=await sync(userId);const response=await fetch('/api/offline',{cache:'no-store',signal:AbortSignal.timeout(15000)});if(response.ok){const data=await response.json();if(data.userId===userId)await putSnapshot(data);}await refresh();say(result.synced+' movimientos sincronizados.');}catch(e){say(e.message);await refresh();}finally{syncing=false;$('#sync').disabled=false;}}
+$('#sync').addEventListener('click',synchronize);$('#account').addEventListener('change',()=>{account=$('#account').value;render();});for(const b of document.querySelectorAll('[data-view]'))b.addEventListener('click',()=>{for(const id of ['summary','movements','budgets','register'])$('#'+id).hidden=id!==b.dataset.view;});$('#entry [name=kind]').addEventListener('change',categories);
+$('#entry').addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget;if(!form.reportValidity())return;const values=Object.fromEntries(new FormData(form));if(!(Number(values.amount.replace(',','.'))>0)||values.date>today()){say('Revisa el monto y la fecha.');return;}const button=form.querySelector('[type=submit]');button.disabled=true;try{await enqueue(userId,{...values,id:crypto.randomUUID(),action:'crear',account,returnTo:'/movimientos?cuenta='+account});form.reset();form.elements.date.value=today();categories();await refresh();say('Movimiento guardado en este dispositivo, pendiente de sincronizar.');}catch(e){say('No se guard\u00f3: '+e.message);}finally{button.disabled=false;}});
+window.addEventListener('online',()=>{if(userId)void synchronize();});try{userId=await activeUser();if(userId){await refresh();if(record?.snapshot){categories();$('#entry [name=date]').value=today();$('#entry [name=date]').max=today();}}else render();}catch{say('El navegador no permite abrir la memoria local. No guardes movimientos hasta habilitarla.');}
