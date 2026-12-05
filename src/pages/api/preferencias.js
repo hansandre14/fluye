@@ -7,6 +7,9 @@ import { CATEGORIES, accountFrom, cents } from '../../lib/finance.js';
 export async function POST(context) {
   const { response, user, data } = await financeForm(context);
   if (response) return response;
+  if (user.role === 'admin') {
+    return json({ message: 'La cuenta de administración no administra presupuestos ni cuentas personales.' }, 403);
+  }
   const { cookies, url } = context;
   const account = accountFrom(data.get('account'));
   const next = financeReturn(data.get('returnTo'), url.origin, account);

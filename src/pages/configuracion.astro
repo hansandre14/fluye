@@ -1,33 +1,328 @@
 ---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Brand from '../components/Brand.astro';
+import LanguageSelector from '../components/LanguageSelector.astro';
 import FinanceLayout from '../layouts/FinanceLayout.astro';
 import ContrastToggle from '../components/ContrastToggle.astro';
 import PwaInstall from '../components/PwaInstall.astro';
-import {currentUser} from '../server/auth.js';
-import {getProfile} from '../server/profile.js';
-import {accountFrom} from '../lib/finance.js';
-import {privacyMode} from '../server/finance-http.js';
+import { currentUser } from '../server/auth.js';
+import { getProfile } from '../server/profile.js';
+import { one } from '../server/database.js';
+import { accountFrom } from '../lib/finance.js';
+import { privacyMode } from '../server/finance-http.js';
+import '../styles/finance.css';
+import '../styles/admin.css';
 import '../styles/settings.css';
-Astro.response.headers.set('Cache-Control','no-store');
-const user=Astro.locals.user??await currentUser(Astro);if(!user)return Astro.redirect('/login');
-const account=accountFrom(Astro.url.searchParams.get('cuenta')),hidden=privacyMode(Astro.cookies),profile=await getProfile(user);
-const initials=user.name.trim().split(/\s+/).slice(0,2).map(p=>p[0]).join('').toUpperCase();
-const returnTo='/configuracion?cuenta='+account;
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+const user = Astro.locals.user ?? await currentUser(Astro);
+if (!user) return Astro.redirect('/login');
+
+const isAdmin = user.role === 'admin';
+const account = accountFrom(Astro.url.searchParams.get('cuenta'));
+const hidden = privacyMode(Astro.cookies);
+const profile = await getProfile(user);
+const sessionRow = await one('SELECT COUNT(*) AS count FROM sessions WHERE user_id = ? AND expires_at > ?', [user.id, Date.now()]);
+const activeSessions = Number(sessionRow?.count || 1);
+const initials = user.name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
+const returnTo = '/configuracion?cuenta=' + account;
+const tabs = isAdmin
+  ? [['profile', 'Perfil'], ['security', 'Seguridad']]
+  : [
+      ['profile', 'Perfil'],
+      ['account', 'Cuenta'],
+      ['notifications', 'Notificaciones'],
+      ['security', 'Seguridad'],
+      ['currency', 'Moneda y formato'],
+      ['data', 'Datos y privacidad'],
+    ];
 ---
-<FinanceLayout title="Configuración" subtitle="Tu perfil, preferencias y datos" {user} {account} {hidden} page="/configuracion" {returnTo}>
- <div class="settings-grid"><aside class="settings-sidebar"><nav class="finance-card" aria-label="Secciones de configuración">{[['profile','Perfil'],['account','Cuenta'],['notifications','Notificaciones'],['security','Seguridad'],['currency','Moneda y formato'],['data','Datos y privacidad']].map(([key,label])=><button type="button" data-settings-tab={key} aria-pressed={String(key==='profile')}>{label}</button>)}</nav><form action="/api/auth/logout" method="post" class="settings-logout"><button type="submit" class="finance-pill">Salir de mi cuenta</button><p role="status" data-settings-session-status></p></form><article class="finance-card settings-export"><h3>Exportar tus datos</h3><p>Descarga tus movimientos en CSV para abrirlos en Excel. Podrás elegir el rango de fechas.</p><a class="finance-pill" href={'/movimientos?cuenta='+account}>Descargar CSV…</a></article></aside>
- <div class="finance-card settings-content"><section data-settings-section="profile"><h2>Perfil</h2><form action="/api/perfil" method="post" data-profile-form><input type="hidden" name="version" value={profile.updated_at}/><input type="hidden" name="photo" value={profile.photo||''}/>
- <div class="settings-user"><span class="settings-avatar" data-avatar-preview>{profile.photo?<img src={profile.photo} alt="Foto de perfil"/>:initials}</span><div><strong>{user.name}</strong><small>Cuenta {account==='personal'?'Personal':'Profesional'} · {user.email}</small></div><label class="finance-pill settings-photo-button">Cambiar foto<input type="file" accept="image/png,image/jpeg,image/webp" data-photo-input class="visually-hidden"/></label></div>
- <div class="settings-fields"><label class="finance-field"><span>Nombre</span><input name="first_name" value={profile.first_name} required minlength="2" maxlength="80" autocomplete="given-name"/></label><label class="finance-field"><span>Apellidos</span><input name="last_name" value={profile.last_name} maxlength="80" autocomplete="family-name"/></label><label class="finance-field"><span>Correo electrónico</span><input type="email" value={user.email} readonly aria-describedby="settings-email-help" autocomplete="email"/></label><label class="finance-field"><span>Teléfono</span><input name="phone" value={profile.phone} type="tel" maxlength="30" autocomplete="tel" placeholder="+51 999 999 999"/></label></div>
- <small id="settings-email-help" class="settings-help">El correo identifica tu cuenta y no se cambia desde este formulario.</small>
- <h2 class="settings-preferences-title">Preferencias</h2><div class="settings-preferences"><label class="finance-field"><span>Tema</span><select name="theme" data-settings-theme><option value="light" selected={profile.theme==='light'}>Claro</option><option value="dark" selected={profile.theme==='dark'}>Oscuro</option></select><small>El tema se aplica al instante.</small></label><label class="finance-field"><span>Idioma</span><select name="locale"><option value="es" selected={profile.locale==='es'}>Español (Perú)</option><option value="qu" selected={profile.locale==='qu'}>Quechua · Qheswa</option></select></label><label class="finance-field"><span>Moneda</span><select disabled><option>Sol peruano (S/)</option></select></label></div>
- <div class="settings-extra-controls"><button type="button" class="finance-pill" data-audio-toggle aria-pressed="true" aria-label="Activar o desactivar sonido"><span data-audio-icon aria-hidden="true">🔊</span><span data-audio-label>Sonido</span></button><ContrastToggle /></div>
- <label class="settings-switch-row"><span>Alertas cuando un presupuesto supere el 85 %</span><input type="checkbox" role="switch" name="budget_alerts" value="1" checked={Boolean(profile.budget_alerts)}/></label><label class="settings-switch-row"><span>Resumen semanal por correo <small>Próximamente · envío programado no disponible.</small></span><input type="checkbox" role="switch" disabled/></label>
- <p role="alert" data-profile-error class="finance-error" hidden></p><footer class="settings-actions"><button class="primary-button" type="submit">Guardar cambios</button><button class="finance-pill" type="button" data-discard-profile>Descartar</button><span role="status" data-profile-status>Sin cambios pendientes</span></footer></form></section>
- <section data-settings-section="account" hidden><h2>Cuenta</h2><p>Tu cuenta está asociada a <strong>{user.email}</strong>.</p><p>Puedes alternar entre Personal y Profesional desde el encabezado. Tus movimientos y presupuestos se mantienen separados.</p><a class="finance-pill" href="/configuracion">Editar mi perfil</a></section>
- <section data-settings-section="notifications" hidden><h2>Notificaciones</h2><p>Las alertas de presupuesto aparecen en Presupuestos cuando una categoría alcanza el 85 % de su límite. Puedes activarlas o desactivarlas en Perfil.</p><p>El resumen por correo aún no está disponible.</p><a class="finance-pill" href={'/presupuestos?cuenta='+account}>Ver presupuestos</a></section>
- <section data-settings-section="security" hidden><h2>Seguridad</h2><p>Si necesitas cambiar tu contraseña, utiliza el proceso de recuperación de la cuenta.</p><a class="finance-pill" href="/recuperar">Recuperar contraseña</a><p>No compartas tu contraseña ni los enlaces de recuperación.</p></section>
- <section data-settings-section="currency" hidden><h2>Moneda y formato</h2><p>Fluye utiliza soles peruanos (S/), fechas DD/MM/AAAA y la zona horaria de Lima. No se realiza conversión de monedas.</p></section>
- <section data-settings-section="data" hidden><h2>Datos y privacidad</h2><p>Puedes ocultar los montos desde el encabezado o exportar tu historial. Si preparas el modo sin conexión, tu copia se guarda en este navegador; evita equipos compartidos.</p><a class="finance-pill" href={'/movimientos?cuenta='+account}>Exportar mis movimientos</a><div class="offline-prepare"><button type="button" class="finance-pill" data-prepare-offline>Actualizar copia sin conexión</button><a class="finance-pill" href="/offline.html">Abrir modo sin conexión</a><span role="status" data-offline-prepare-status></span></div><div class="settings-install"><h3>Aplicación</h3><p>Instala Fluye en tu dispositivo para abrirlo desde su icono.</p><PwaInstall /></div></section>
- </div></div>
- <script>import '../scripts/settings.js';</script>
-</FinanceLayout>
+{isAdmin ? (
+  <BaseLayout title="Mi cuenta | Fluye" description="Perfil y seguridad de la cuenta de administración" hidePublicHeader>
+    <div class="finance-shell admin-shell settings-shell-page">
+      <header class="admin-topbar">
+        <div class="admin-brand-group">
+          <Brand />
+          <a class="back-nav-link" href="/admin">← Volver al Panel de Administración</a>
+        </div>
+        <div class="finance-controls">
+          <LanguageSelector />
+          <button type="button" class="finance-pill theme-toggle-pill" data-theme-toggle aria-pressed="false">
+            <span data-theme-icon>🌙</span> <span data-theme-label>Oscuro</span>
+          </button>
+          <form method="post" action="/api/auth/logout">
+            <button type="submit" class="finance-pill admin-logout-btn">Cerrar sesión</button>
+          </form>
+        </div>
+      </header>
+
+      <div class="admin-title-block">
+        <h1>Mi cuenta de administración</h1>
+        <p>Actualiza tus datos personales, apariencia y contraseña de acceso.</p>
+      </div>
+
+      <div class="settings-grid">
+        <aside class="settings-sidebar">
+          <nav class="finance-card" aria-label="Secciones de configuración">
+            {tabs.map(([key, label]) => (
+              <button type="button" data-settings-tab={key} aria-pressed={String(key === 'profile')}>{label}</button>
+            ))}
+          </nav>
+          <form action="/api/auth/logout" method="post" class="settings-logout">
+            <button type="submit" class="finance-pill">Salir de mi cuenta</button>
+          </form>
+        </aside>
+
+        <div class="finance-card settings-content">
+          <section data-settings-section="profile">
+            <h2>Perfil</h2>
+            <form action="/api/perfil" method="post" data-profile-form>
+              <input type="hidden" name="version" value={profile.updated_at} />
+              <input type="hidden" name="photo" value={profile.photo || ''} />
+              <div class="settings-user">
+                <span class="settings-avatar" data-avatar-preview>{profile.photo ? <img src={profile.photo} alt="Foto de perfil" /> : initials}</span>
+                <div>
+                  <strong>{user.name}</strong>
+                  <small>Cuenta de Administración · {user.email}</small>
+                </div>
+                <label class="finance-pill settings-photo-button">
+                  Cambiar foto
+                  <input type="file" accept="image/png,image/jpeg,image/webp" data-photo-input class="visually-hidden" />
+                </label>
+              </div>
+              <div class="settings-fields">
+                <label class="finance-field"><span>Nombre</span><input name="first_name" value={profile.first_name} required minlength="2" maxlength="80" autocomplete="given-name" /></label>
+                <label class="finance-field"><span>Apellidos</span><input name="last_name" value={profile.last_name} maxlength="80" autocomplete="family-name" /></label>
+                <label class="finance-field"><span>Correo electrónico</span><input type="email" value={user.email} readonly autocomplete="email" /></label>
+                <label class="finance-field"><span>Teléfono</span><input name="phone" value={profile.phone} type="tel" maxlength="30" autocomplete="tel" placeholder="+51 999 999 999" /></label>
+              </div>
+              <h2 class="settings-preferences-title">Preferencias</h2>
+              <div class="settings-preferences">
+                <label class="finance-field">
+                  <span>Tema</span>
+                  <select name="theme" data-settings-theme>
+                    <option value="light" selected={profile.theme === 'light'}>Claro</option>
+                    <option value="dark" selected={profile.theme === 'dark'}>Oscuro</option>
+                  </select>
+                </label>
+                <label class="finance-field">
+                  <span>Idioma</span>
+                  <select name="locale">
+                    <option value="es" selected={profile.locale === 'es'}>Español (Perú)</option>
+                    <option value="qu" selected={profile.locale === 'qu'}>Quechua · Qheswa</option>
+                  </select>
+                </label>
+                <div class="settings-readonly-box">
+                  <span>Rol de cuenta</span>
+                  <strong>🛡️ Administrador único</strong>
+                </div>
+              </div>
+              <div class="settings-extra-controls">
+                <button type="button" class="finance-pill" data-audio-toggle aria-pressed="true" aria-label="Activar o desactivar sonido"><span data-audio-icon aria-hidden="true">🔊</span><span data-audio-label>Sonido</span></button>
+                <ContrastToggle />
+              </div>
+              <p role="alert" data-profile-error class="finance-error" hidden></p>
+              <footer class="settings-actions">
+                <button class="primary-button" type="submit">Guardar cambios</button>
+                <button class="finance-pill" type="button" data-discard-profile>Descartar</button>
+                <span role="status" data-profile-status>Sin cambios pendientes</span>
+              </footer>
+            </form>
+          </section>
+
+          <section data-settings-section="security" hidden>
+            <h2>Seguridad de la cuenta</h2>
+            <p>Sesiones abiertas actualmente: <strong>{activeSessions}</strong></p>
+            <form class="settings-security-form" data-security-password-form>
+              <input type="hidden" name="action" value="change-password" />
+              <div class="settings-fields">
+                <label class="finance-field"><span>Contraseña actual</span><input type="password" name="currentPassword" required autocomplete="current-password" /></label>
+                <label class="finance-field"><span>Nueva contraseña</span><input type="password" name="newPassword" required minlength="8" maxlength="128" autocomplete="new-password" /></label>
+                <label class="finance-field"><span>Confirmar nueva contraseña</span><input type="password" name="confirmPassword" required minlength="8" maxlength="128" autocomplete="new-password" /></label>
+              </div>
+              <p role="alert" data-security-error class="finance-error" hidden></p>
+              <p role="status" data-security-status class="settings-ok-msg" hidden></p>
+              <div class="settings-inline-actions">
+                <button type="submit" class="primary-button">Actualizar contraseña</button>
+                <button type="button" class="finance-pill" data-close-other-sessions>Cerrar sesiones en otros dispositivos</button>
+                <a class="finance-pill" href="/recuperar">Recuperar contraseña</a>
+              </div>
+            </form>
+          </section>
+        </div>
+      </div>
+      <script>import '../scripts/settings.js';</script>
+    </div>
+  </BaseLayout>
+) : (
+  <FinanceLayout title="Configuración" subtitle="Tu perfil, preferencias y datos" {user} {account} {hidden} page="/configuracion" {returnTo}>
+    <div class="settings-grid">
+      <aside class="settings-sidebar">
+        <nav class="finance-card" aria-label="Secciones de configuración">
+          {tabs.map(([key, label]) => (
+            <button type="button" data-settings-tab={key} aria-pressed={String(key === 'profile')}>{label}</button>
+          ))}
+        </nav>
+        <form action="/api/auth/logout" method="post" class="settings-logout">
+          <button type="submit" class="finance-pill">Salir de mi cuenta</button>
+          <p role="status" data-settings-session-status></p>
+        </form>
+        <article class="finance-card settings-export">
+          <h3>Exportar tus datos</h3>
+          <p>Descarga tus movimientos en CSV para abrirlos en Excel al instante.</p>
+          <a class="finance-pill" href={'/api/movimientos/exportar?cuenta=' + account}>Descargar CSV ahora</a>
+        </article>
+      </aside>
+
+      <div class="finance-card settings-content">
+        <section data-settings-section="profile">
+          <h2>Perfil</h2>
+          <form action="/api/perfil" method="post" data-profile-form>
+            <input type="hidden" name="version" value={profile.updated_at} />
+            <input type="hidden" name="photo" value={profile.photo || ''} />
+            <div class="settings-user">
+              <span class="settings-avatar" data-avatar-preview>{profile.photo ? <img src={profile.photo} alt="Foto de perfil" /> : initials}</span>
+              <div>
+                <strong>{user.name}</strong>
+                <small>Cuenta {account === 'personal' ? 'Personal' : 'Profesional'} · {user.email}</small>
+              </div>
+              <label class="finance-pill settings-photo-button">
+                Cambiar foto
+                <input type="file" accept="image/png,image/jpeg,image/webp" data-photo-input class="visually-hidden" />
+              </label>
+            </div>
+            <div class="settings-fields">
+              <label class="finance-field"><span>Nombre</span><input name="first_name" value={profile.first_name} required minlength="2" maxlength="80" autocomplete="given-name" /></label>
+              <label class="finance-field"><span>Apellidos</span><input name="last_name" value={profile.last_name} maxlength="80" autocomplete="family-name" /></label>
+              <label class="finance-field"><span>Correo electrónico</span><input type="email" value={user.email} readonly aria-describedby="settings-email-help" autocomplete="email" /></label>
+              <label class="finance-field"><span>Teléfono</span><input name="phone" value={profile.phone} type="tel" maxlength="30" autocomplete="tel" placeholder="+51 999 999 999" /></label>
+            </div>
+            <small id="settings-email-help" class="settings-help">El correo identifica tu cuenta y no se cambia desde este formulario.</small>
+
+            <h2 class="settings-preferences-title">Preferencias</h2>
+            <div class="settings-preferences">
+              <label class="finance-field">
+                <span>Tema</span>
+                <select name="theme" data-settings-theme>
+                  <option value="light" selected={profile.theme === 'light'}>Claro</option>
+                  <option value="dark" selected={profile.theme === 'dark'}>Oscuro</option>
+                </select>
+                <small>El tema se aplica al instante.</small>
+              </label>
+              <label class="finance-field">
+                <span>Idioma</span>
+                <select name="locale">
+                  <option value="es" selected={profile.locale === 'es'}>Español (Perú)</option>
+                  <option value="qu" selected={profile.locale === 'qu'}>Quechua · Qheswa</option>
+                </select>
+              </label>
+              <div class="settings-readonly-box">
+                <span>Moneda base</span>
+                <strong>Sol peruano (S/ PEN)</strong>
+              </div>
+            </div>
+
+            <div class="settings-extra-controls">
+              <button type="button" class="finance-pill" data-audio-toggle aria-pressed="true" aria-label="Activar o desactivar sonido"><span data-audio-icon aria-hidden="true">🔊</span><span data-audio-label>Sonido</span></button>
+              <ContrastToggle />
+            </div>
+
+            <label class="settings-switch-row">
+              <span>Alertas cuando un presupuesto supere el 85 %</span>
+              <input type="checkbox" role="switch" name="budget_alerts" value="1" checked={Boolean(profile.budget_alerts)} />
+            </label>
+
+            <p role="alert" data-profile-error class="finance-error" hidden></p>
+            <footer class="settings-actions">
+              <button class="primary-button" type="submit">Guardar cambios</button>
+              <button class="finance-pill" type="button" data-discard-profile>Descartar</button>
+              <span role="status" data-profile-status>Sin cambios pendientes</span>
+            </footer>
+          </form>
+        </section>
+
+        <section data-settings-section="account" hidden>
+          <h2>Cuenta</h2>
+          <p>Tu cuenta está asociada a <strong>{user.email}</strong> y tiene <strong>{activeSessions}</strong> {activeSessions === 1 ? 'sesión abierta' : 'sesiones abiertas'} en este momento.</p>
+          <p>Fluye separa tus finanzas en dos espacios independientes: <strong>Personal</strong> (día a día) y <strong>Profesional</strong> (negocio o trabajo).</p>
+          <div class="settings-inline-actions">
+            <a class="primary-button" href="/dashboard?cuenta=personal">Ir a Cuenta Personal</a>
+            <a class="finance-pill" href="/dashboard?cuenta=profesional">Ir a Cuenta Profesional</a>
+          </div>
+        </section>
+
+        <section data-settings-section="notifications" hidden>
+          <h2>Notificaciones y resúmenes</h2>
+          <p>Cuando un presupuesto por categoría alcanza el 85 % de su límite mensual, Fluye te muestra una alerta visual en la sección de Presupuestos (puedes activarlo o desactivarlo en Perfil).</p>
+          <div class="settings-panel-box">
+            <strong>Resumen financiero por correo</strong>
+            <p>Recibe al instante un resumen con el saldo, ingresos y gastos actuales de tus cuentas Personal y Profesional en <strong>{user.email}</strong>.</p>
+            <div class="settings-inline-actions">
+              <button type="button" class="primary-button" data-send-summary>✉️ Enviar resumen ahora a mi correo</button>
+              <a class="finance-pill" href={'/presupuestos?cuenta=' + account}>Revisar presupuestos</a>
+            </div>
+            <p role="status" data-summary-status class="settings-ok-msg" hidden></p>
+            <p role="alert" data-summary-error class="finance-error" hidden></p>
+          </div>
+        </section>
+
+        <section data-settings-section="security" hidden>
+          <h2>Seguridad</h2>
+          <p>Cambia tu contraseña cuando lo necesites o cierra las sesiones que hayas dejado abiertas en otros dispositivos.</p>
+          <form class="settings-security-form" data-security-password-form>
+            <input type="hidden" name="action" value="change-password" />
+            <div class="settings-fields">
+              <label class="finance-field"><span>Contraseña actual</span><input type="password" name="currentPassword" required autocomplete="current-password" /></label>
+              <label class="finance-field"><span>Nueva contraseña</span><input type="password" name="newPassword" required minlength="8" maxlength="128" autocomplete="new-password" /></label>
+              <label class="finance-field"><span>Confirmar nueva contraseña</span><input type="password" name="confirmPassword" required minlength="8" maxlength="128" autocomplete="new-password" /></label>
+            </div>
+            <p role="alert" data-security-error class="finance-error" hidden></p>
+            <p role="status" data-security-status class="settings-ok-msg" hidden></p>
+            <div class="settings-inline-actions">
+              <button type="submit" class="primary-button">Actualizar contraseña</button>
+              <button type="button" class="finance-pill" data-close-other-sessions>Cerrar sesiones en otros dispositivos</button>
+              <a class="finance-pill" href="/recuperar">Recuperar contraseña</a>
+            </div>
+          </form>
+        </section>
+
+        <section data-settings-section="currency" hidden>
+          <h2>Moneda y formato</h2>
+          <p>Fluye trabaja con <strong>Sol peruano (S/ PEN)</strong>, formato de fecha <strong>DD/MM/AAAA</strong> y horario oficial de <strong>Lima, Perú</strong>.</p>
+          <div class="settings-panel-box">
+            <div class="settings-currency-preview">
+              <span>Vista previa en pantalla</span>
+              <strong data-currency-preview data-hidden={hidden ? '1' : '0'}>{hidden ? 'S/ •••••' : 'S/ 1,250.00'}</strong>
+            </div>
+            <div class="settings-inline-actions">
+              <button type="button" class="finance-pill" data-settings-privacy-toggle data-hidden={hidden ? '1' : '0'}>
+                {hidden ? '👁️ Mostrar montos en pantalla' : '🙈 Ocultar montos en pantalla'}
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section data-settings-section="data" hidden>
+          <h2>Datos y privacidad</h2>
+          <p>Descarga tus registros en cualquier momento o actualiza tu copia sin conexión para seguir consultando y anotando gastos sin internet.</p>
+          <div class="settings-inline-actions">
+            <a class="finance-pill" href="/api/movimientos/exportar?cuenta=personal">📥 CSV Personal</a>
+            <a class="finance-pill" href="/api/movimientos/exportar?cuenta=profesional">📥 CSV Profesional</a>
+            <a class="finance-pill" href={'/api/movimientos/exportar?cuenta=' + account + '&formato=excel'}>📊 Exportar Excel (.xls)</a>
+          </div>
+          <div class="offline-prepare">
+            <button type="button" class="finance-pill" data-prepare-offline>Actualizar copia sin conexión</button>
+            <a class="finance-pill" href="/offline.html">Abrir modo sin conexión</a>
+            <span role="status" data-offline-prepare-status></span>
+          </div>
+          <div class="settings-install">
+            <h3>Aplicación instalada (PWA)</h3>
+            <p>Instala Fluye en tu celular o computadora para abrirlo directo como aplicación y usarlo incluso sin conexión.</p>
+            <PwaInstall />
+          </div>
+        </section>
+      </div>
+    </div>
+    <script>import '../scripts/settings.js';</script>
+  </FinanceLayout>
+)}

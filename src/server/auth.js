@@ -49,6 +49,7 @@ export async function createUser({ name, email, password }) {
 }
 
 function attemptKey(kind, value) { return sha256(`${kind}:${value}`); }
+export function emailAttemptKey(email) { return attemptKey('email', normalizeEmail(email)); }
 
 export async function blockedFor(email, address) {
   const row = await one('SELECT MAX(blocked_until) AS blocked FROM login_attempts WHERE attempt_key IN (?, ?)',
@@ -79,9 +80,11 @@ export async function failedLogin(email, address) {
 }
 
 export async function authenticate(email, password) {
-  const user = await one('SELECT id, name, email, password_hash FROM users WHERE email=?', [email]);
+  const user = await one('SELECT id, name, email, password_hash, role, status FROM users WHERE email=?', [email]);
   const valid = await verifyPassword(password, user?.password_hash || DUMMY_PASSWORD_HASH);
-  return valid && user ? user : null;
+  if (!valid || !user) return null;
+  if (user.status === 'suspended') return { ...user, suspended: true };
+  return user;
 }
 
 export async function startSession({ cookies, url }, user, remember) {
@@ -117,16 +120,16 @@ export async function currentUser({ cookies, url }) {
   }
   const now = Date.now();
   const hash = sha256(token);
-  const row = await one(`SELECT u.id, u.name, u.email, s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id
+  const row = await one(`SELECT u.id, u.name, u.email, u.role, u.status, s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id
     WHERE s.token_hash=? AND s.expires_at>?`, [hash, now]);
-  if (!row) {
+  if (!row || row.status === 'suspended') {
     clearCookie(cookies, url);
     return null;
   }
   if (row.expires_at - now < HOUR / 2) {
     await query('UPDATE sessions SET expires_at=? WHERE token_hash=?', [now + HOUR, hash]);
   }
-  return { id: row.id, name: row.name, email: row.email };
+  return { id: row.id, name: row.name, email: row.email, role: row.role || 'user' };
 }
 function clearCookie(cookies, url) {
   cookies.delete(SESSION_COOKIE, { path: '/', httpOnly: true, sameSite: 'lax', secure: url.protocol === 'https:' });

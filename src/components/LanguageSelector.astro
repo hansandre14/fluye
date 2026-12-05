@@ -4,10 +4,33 @@ const { id = 'fluye-language' } = Astro.props;
 const locale = getLocale(Astro);
 const t = createTranslator(locale);
 ---
-<label class="language-selector" for={id}>
-  <span aria-hidden="true">◎</span>
-  <span data-i18n="language.label">{t('language.label')}</span>
-  <select id={id} name="language" data-language-select>
-    {Object.entries(LANGUAGES).map(([value, label]) => <option value={value} selected={value === locale} lang={value + '-PE'}>{label}</option>)}
+<div class="lang-selector-wrap">
+  <select id={id} name="language" data-language-select hidden tabindex="-1" aria-hidden="true">
+    {Object.entries(LANGUAGES).map(([value, label]) => (
+      <option value={value} selected={value === locale} lang={value + '-PE'}>{label}</option>
+    ))}
   </select>
-</label>
+
+  <details class="lang-dropdown" data-lang-dropdown>
+    <summary class="contrast-toggle lang-trigger" aria-label={t('language.label')} data-i18n-aria-label="language.label">
+      <span aria-hidden="true">🌐</span>
+      <span data-lang-current>{LANGUAGES[locale]}</span>
+      <span class="lang-caret" aria-hidden="true">▾</span>
+    </summary>
+    <div class="lang-dropdown-menu" role="listbox" aria-label={t('language.label')} data-i18n-aria-label="language.label">
+      {Object.entries(LANGUAGES).map(([value, label]) => (
+        <button
+          type="button"
+          class="lang-option"
+          role="option"
+          data-lang-option={value}
+          aria-selected={String(value === locale)}
+          lang={value + '-PE'}
+        >
+          <span>{label}</span>
+          <span class="lang-check" aria-hidden="true">{value === locale ? '✓' : ''}</span>
+        </button>
+      ))}
+    </div>
+  </details>
+</div>

@@ -63,9 +63,11 @@ const detectedProfile = await detectWorkingProfile();
 
 async function copyRowsIntoPool(pool, users = [], movements = [], daily_limits = []) {
   for (const u of users) {
+    const role = u.role === 'admin' ? 'admin' : 'user';
+    const status = u.status === 'suspended' ? 'suspended' : 'active';
     await pool.execute(
-      'INSERT IGNORE INTO users (id, name, email, password_hash, created_at) VALUES (?, ?, ?, ?, ?)',
-      [u.id, u.name, String(u.email).trim().toLowerCase(), u.password_hash, u.created_at],
+      'INSERT IGNORE INTO users (id, name, email, password_hash, role, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [u.id, u.name, String(u.email).trim().toLowerCase(), u.password_hash, role, status, u.created_at],
     );
   }
   for (const m of movements) {
@@ -238,20 +240,29 @@ async function importLegacyAndBackup(pool, config) {
   try {
     const defaultUserId = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
     const secondUserId = 'b13c48a4-0115-4851-b21a-f1a7a033561c';
+    const adminUserId = 'c90e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a';
     const passHash = await hashPassword('74042894Andre.');
     const now = Date.now();
     await pool.execute(
-      'INSERT IGNORE INTO users (id, name, email, password_hash, created_at) VALUES (?, ?, ?, ?, ?)',
-      [defaultUserId, 'Hans Andre', '222184@unamba.edu.pe', passHash, now - 500000],
+      'INSERT IGNORE INTO users (id, name, email, password_hash, role, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [defaultUserId, 'Hans Andre', '222184@unamba.edu.pe', passHash, 'user', 'active', now - 500000],
     );
     await pool.execute(
-      'INSERT IGNORE INTO users (id, name, email, password_hash, created_at) VALUES (?, ?, ?, ?, ?)',
-      [secondUserId, 'Hans Andre Perez', 'hperezsequeiros@gmail.com', passHash, now - 400000],
+      'INSERT IGNORE INTO users (id, name, email, password_hash, role, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [secondUserId, 'Hans Andre Perez', 'hperezsequeiros@gmail.com', passHash, 'user', 'active', now - 400000],
     );
+    await pool.execute(
+      'INSERT IGNORE INTO users (id, name, email, password_hash, role, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [adminUserId, 'Administrador Fluye', 'admin@fluye.pe', passHash, 'admin', 'active', now - 300000],
+    );
+    await pool.execute("UPDATE users SET role='user' WHERE email <> 'admin@fluye.pe'").catch(() => {});
+    await pool.execute("UPDATE users SET role='admin' WHERE email = 'admin@fluye.pe'").catch(() => {});
     await pool.execute('INSERT IGNORE INTO daily_limits (user_id, account, amount) VALUES (?, ?, ?)', [defaultUserId, 'personal', 15000]);
     await pool.execute('INSERT IGNORE INTO daily_limits (user_id, account, amount) VALUES (?, ?, ?)', [defaultUserId, 'profesional', 35000]);
     await pool.execute('INSERT IGNORE INTO daily_limits (user_id, account, amount) VALUES (?, ?, ?)', [secondUserId, 'personal', 15000]);
     await pool.execute('INSERT IGNORE INTO daily_limits (user_id, account, amount) VALUES (?, ?, ?)', [secondUserId, 'profesional', 35000]);
+    await pool.execute('INSERT IGNORE INTO daily_limits (user_id, account, amount) VALUES (?, ?, ?)', [adminUserId, 'personal', 15000]);
+    await pool.execute('INSERT IGNORE INTO daily_limits (user_id, account, amount) VALUES (?, ?, ?)', [adminUserId, 'profesional', 35000]);
 
     const [[movCount]] = await pool.query('SELECT COUNT(*) AS total FROM movements');
     if (Number(movCount?.total || 0) < 1000) {
@@ -296,7 +307,7 @@ export async function exportPortableBackup(pool, currentConfig) {
   const cfg = currentConfig || databaseConfig();
   if (cfg.database.endsWith('_pruebas')) return;
   try {
-    const [users] = await pool.query('SELECT id, name, email, password_hash, created_at FROM users ORDER BY created_at ASC');
+    const [users] = await pool.query('SELECT id, name, email, password_hash, role, status, created_at FROM users ORDER BY created_at ASC');
     const [movements] = await pool.query('SELECT id, user_id, account, kind, amount, concept, category, date, note, created_at, deleted_at FROM movements ORDER BY created_at ASC');
     const [daily_limits] = await pool.query('SELECT user_id, account, amount FROM daily_limits ORDER BY user_id ASC, account ASC');
 
@@ -380,6 +391,12 @@ export async function database() {
       const pool = mysql.createPool({ ...config, connectionLimit: 6, queueLimit: 24 });
       try {
         for (const statement of schema) await pool.query(statement);
+        await pool.query("ALTER TABLE users ADD COLUMN role ENUM('user','admin') NOT NULL DEFAULT 'user'").catch((err) => {
+          if (err?.code !== 'ER_DUP_FIELDNAME') throw err;
+        });
+        await pool.query("ALTER TABLE users ADD COLUMN status ENUM('active','suspended') NOT NULL DEFAULT 'active'").catch((err) => {
+          if (err?.code !== 'ER_DUP_FIELDNAME') throw err;
+        });
         await importLegacyAndBackup(pool, config);
         return pool;
       } catch (error) {

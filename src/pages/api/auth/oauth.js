@@ -37,14 +37,17 @@ export async function POST(context) {
   }
   const email = normalizeEmail(profile.email);
   const name = String(profile.name || profile.given_name || email.split('@')[0]).trim().replace(/\s+/g, ' ').slice(0, 80);
-  let user = await one('SELECT id, name, email, password_hash FROM users WHERE email=?', [email]);
+  let user = await one('SELECT id, name, email, password_hash, role, status FROM users WHERE email=?', [email]);
   if (!user) {
     const created = await createUser({ name: name.length >= 2 ? name : 'Usuario', email, password: randomBytes(32).toString('base64url') });
     if (created) {
       await query('INSERT IGNORE INTO daily_limits (user_id, account, amount) VALUES (?, ?, ?)', [created.id, 'personal', 15000]);
       await query('INSERT IGNORE INTO daily_limits (user_id, account, amount) VALUES (?, ?, ?)', [created.id, 'profesional', 35000]);
     }
-    user = await one('SELECT id, name, email, password_hash FROM users WHERE email=?', [email]);
+    user = await one('SELECT id, name, email, password_hash, role, status FROM users WHERE email=?', [email]);
+  }
+  if (user?.status === 'suspended') {
+    return json({ message: 'Tu cuenta ha sido suspendida temporalmente. Contacta al administrador.' }, 403);
   }
   if (!user || !(await startSession(context, user, true))) return json({ message: 'No pudimos iniciar la sesión.' }, 500);
   return json({ ok: true, next: '/dashboard' });

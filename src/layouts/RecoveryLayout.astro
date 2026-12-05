@@ -8,6 +8,7 @@ const { title, description, titleKey, descriptionKey, documentTitleKey } = Astro
 <BaseLayout title={title + ' | Fluye'} titleKey={documentTitleKey}>
   <main id="main-content" tabindex="-1" class="access recovery-access">
     <aside class="intro" aria-label="Fluye">
+      <a class="back-nav-link" href="/login">← Volver a iniciar sesión</a>
       <Brand />
       <div class="intro-copy"><h1 data-i18n="auth.introTitle">{t('auth.introTitle')}</h1><p data-i18n="recovery.recoverAccess">{t('recovery.recoverAccess')}</p></div>
     </aside>

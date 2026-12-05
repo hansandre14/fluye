@@ -60,6 +60,15 @@ export function translatePage() {
     node.textContent = translateMessage(node.dataset.i18nServer || node.dataset.serverMessage);
   }
   for (const select of document.querySelectorAll('[data-language-select]')) select.value = document.documentElement.dataset.locale;
+  const activeLocale = document.documentElement.dataset.locale;
+  const activeLabel = activeLocale === 'qu' ? 'Quechua · Qheswa' : 'Español (Perú)';
+  for (const current of document.querySelectorAll('[data-lang-current]')) current.textContent = activeLabel;
+  for (const opt of document.querySelectorAll('[data-lang-option]')) {
+    const selected = opt.getAttribute('data-lang-option') === activeLocale;
+    opt.setAttribute('aria-selected', String(selected));
+    const check = opt.querySelector('.lang-check');
+    if (check) check.textContent = selected ? '✓' : '';
+  }
   const heading = document.querySelector('.finance-heading h1');
   if (heading) document.title = heading.textContent + ' | Fluye';
 }
@@ -82,6 +91,25 @@ export function setLocale(locale) {
 if (typeof document !== 'undefined') {
   document.addEventListener('change', (event) => {
     if (event.target instanceof HTMLSelectElement && event.target.matches('[data-language-select]')) setLocale(event.target.value);
+  });
+  document.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const option = target?.closest('[data-lang-option]');
+    if (option) {
+      const code = option.getAttribute('data-lang-option');
+      const dropdown = option.closest('[data-lang-dropdown]');
+      if (dropdown instanceof HTMLDetailsElement) dropdown.open = false;
+      if (code) setLocale(code);
+      return;
+    }
+    for (const dropdown of document.querySelectorAll('[data-lang-dropdown][open]')) {
+      if (!dropdown.contains(target)) dropdown.open = false;
+    }
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      for (const dropdown of document.querySelectorAll('[data-lang-dropdown][open]')) dropdown.open = false;
+    }
   });
   const updateClock = () => {
     for (const node of document.querySelectorAll('[data-regional-clock]')) node.textContent = formatRegionalNow();

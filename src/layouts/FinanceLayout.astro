@@ -18,6 +18,9 @@ const profilePrefs = await getProfile(user);
   <div class="finance-shell" data-account-theme={account} data-user-id={user.id}>
     <header class="finance-header">
       <div class="finance-heading">
+        {page !== '/dashboard' && (
+          <a class="back-nav-link" href={'/dashboard?cuenta=' + account}>← Volver al inicio</a>
+        )}
         <span class="account-badge" data-account-badge={account}>
           <span class="account-badge-dot" aria-hidden="true"></span>
           <span data-i18n={isPro ? 'layout.professionalBadge' : 'layout.personalBadge'}>{t(isPro ? 'layout.professionalBadge' : 'layout.personalBadge')}</span>

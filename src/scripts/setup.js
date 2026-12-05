@@ -249,9 +249,9 @@ for (const btn of document.querySelectorAll('[data-open-oauth]')) {
         return;
       }
     }
-    showOauthError(provider === 'google'
-      ? 'El administrador debe configurar el Client ID de Google. Mientras tanto, ingresa con tu correo y contraseña.'
-      : 'Este proveedor todavía no está disponible. Ingresa con tu correo y contraseña.');
+    showOauthError(
+      'El administrador debe configurar el Client ID de Google. Mientras tanto, ingresa con tu correo y contraseña.'
+    );
   });
 }
 

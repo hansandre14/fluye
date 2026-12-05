@@ -9,7 +9,10 @@ USE fluye;
 CREATE TABLE IF NOT EXISTS users (
   id CHAR(36) PRIMARY KEY, name VARCHAR(80) NOT NULL,
   email VARCHAR(254) COLLATE utf8mb4_bin NOT NULL UNIQUE,
-  password_hash VARCHAR(255) NOT NULL, created_at BIGINT NOT NULL
+  password_hash VARCHAR(255) NOT NULL,
+  role ENUM('user','admin') NOT NULL DEFAULT 'user',
+  status ENUM('active','suspended') NOT NULL DEFAULT 'active',
+  created_at BIGINT NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE IF NOT EXISTS sessions (
@@ -77,4 +80,15 @@ CREATE TABLE IF NOT EXISTS user_profiles (
  budget_alerts BOOLEAN NOT NULL DEFAULT TRUE,
  updated_at BIGINT NOT NULL,
  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS admin_audit_logs (
+  id CHAR(36) PRIMARY KEY,
+  admin_id CHAR(36) NOT NULL,
+  admin_email VARCHAR(254) NOT NULL,
+  action VARCHAR(60) NOT NULL,
+  target_email VARCHAR(254) NOT NULL DEFAULT '',
+  detail VARCHAR(255) NOT NULL DEFAULT '',
+  created_at BIGINT NOT NULL,
+  INDEX audit_created (created_at DESC)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

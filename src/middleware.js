@@ -2,7 +2,7 @@ import { defineMiddleware } from 'astro:middleware';
 import { currentUser } from './server/auth.js';
 import { getLocale, isLocale, LOCALE_COOKIE } from './i18n/index.js';
 
-const PROTECTED_PAGES = new Set(['/dashboard', '/registro', '/movimientos', '/presupuestos', '/configuracion', '/acceso-verificado']);
+const PROTECTED_PAGES = new Set(['/dashboard', '/registro', '/movimientos', '/presupuestos', '/configuracion', '/acceso-verificado', '/admin']);
 const DYNAMIC_PAGES = new Set(['/', '/login', '/recuperar', '/restablecer', ...PROTECTED_PAGES]);
 
 export const onRequest = defineMiddleware(async (context, next) => {
@@ -18,8 +18,15 @@ export const onRequest = defineMiddleware(async (context, next) => {
     if (PROTECTED_PAGES.has(pathname) && !context.locals.user) {
       return context.redirect('/login');
     }
-    if (pathname === '/login' && context.locals.user) {
+    const isAdmin = context.locals.user?.role === 'admin';
+    if (pathname === '/admin' && !isAdmin) {
       return context.redirect('/dashboard');
+    }
+    if (isAdmin && ['/dashboard', '/registro', '/movimientos', '/presupuestos'].includes(pathname)) {
+      return context.redirect('/admin');
+    }
+    if (pathname === '/login' && context.locals.user) {
+      return context.redirect(isAdmin ? '/admin' : '/dashboard');
     }
   }
   const response = await next();

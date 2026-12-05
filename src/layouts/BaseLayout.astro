@@ -8,7 +8,7 @@ import ContrastToggle from '../components/ContrastToggle.astro';
 import PwaInstall from '../components/PwaInstall.astro';
 import LanguageSelector from '../components/LanguageSelector.astro';
 import { getLocale, createTranslator } from '../i18n/index.js';
-const { title, titleKey, titleParams = {}, finance = false, landing = false } = Astro.props;
+const { title, titleKey, titleParams = {}, finance = false, landing = false, hidePublicHeader = false } = Astro.props;
 const locale = getLocale(Astro);
 const t = createTranslator(locale);
 ---
@@ -40,7 +40,7 @@ const t = createTranslator(locale);
   </head>
   <body class="bg-surface text-ink antialiased">
     <a class="skip-link" href={finance ? "#finance-main" : "#main-content"} data-i18n="accessibility.skip">{t("accessibility.skip")}</a>
-    {!finance && !landing && (
+    {!finance && !landing && !hidePublicHeader && (
       <header class="public-language-header" aria-label={t('accessibility.preferences')} data-i18n-aria-label="accessibility.preferences">
         <LanguageSelector id="public-language" />
         <ContrastToggle /><PwaInstall />

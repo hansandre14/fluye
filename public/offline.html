@@ -1,1 +1,258 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0f766e"><title>Fluye sin conexión</title><link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/pwa/offline.css"><script type="module" src="/pwa/offline.js"></script></head><body><main><div class="brand"><img src="/icons/fluye-192.png" alt="" width="48" height="48">Fluye Lite</div><h1>Modo sin conexión</h1><p id="identity"></p><p id="status" role="status" aria-live="polite"></p><div class="actions"><a href="/dashboard">Volver al sistema</a><button type="button" id="sync">Sincronizar pendientes</button></div><section id="app" hidden><label>Cuenta<select id="account"><option value="personal">Personal</option><option value="profesional">Profesional</option></select></label><nav class="actions"><button type="button" data-view="summary">Inicio</button><button type="button" data-view="movements">Movimientos</button><button type="button" data-view="budgets">Presupuestos</button><button type="button" data-view="register">Registrar</button></nav><p id="pending"></p><section id="summary"></section><section id="movements" hidden><h2>Movimientos descargados</h2><p>Hasta 300 por cuenta. Los pendientes se indican por separado.</p><ul id="history"></ul></section><section id="budgets" hidden><h2>Presupuestos descargados</h2><ul id="budget-list"></ul></section><section id="register" hidden><h2>Anotar sin conexión</h2><form id="entry"><label>Tipo<select name="kind"><option value="gasto">Gasto</option><option value="ingreso">Ingreso</option></select></label><label>Monto (S/)<input name="amount" inputmode="decimal" required pattern="[0-9]{1,7}([.,][0-9]{1,2})?" maxlength="10"></label><label>Concepto<input name="concept" required maxlength="80"></label><label>Categoría<select name="category" required></select></label><label>Fecha<input type="date" name="date" required></label><label>Nota opcional<textarea name="note" maxlength="400"></textarea></label><div class="actions"><button type="submit">Guardar pendiente</button></div></form></section></section><p class="note">Esta es una copia de tu última descarga. Los pendientes aún no forman parte del saldo ni del presupuesto del servidor. Para iniciar sesión y sincronizar necesitas conexión. Quien use este navegador podrá consultar la copia: evita equipos compartidos.</p></main></body></html>
+<!doctype html>
+<html lang="es-PE" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Inicio | Fluye</title>
+  <link rel="icon" href="/icons/fluye.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/pwa/offline.css?v=3" />
+  <script>
+    try {
+      const t = localStorage.getItem('fluye_theme');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.dataset.theme = (t === 'dark' || t === 'light') ? t : (prefersDark ? 'dark' : 'light');
+    } catch {}
+  </script>
+</head>
+<body>
+  <div class="finance-shell" data-account-theme="personal">
+    <header class="finance-header">
+      <div class="finance-heading">
+        <span class="account-badge" data-account-badge="personal">
+          <span class="account-badge-dot" aria-hidden="true"></span>
+          <span id="offline-account-label">Cuenta Personal · Finanzas del día a día</span>
+          <span class="net-chip" id="offline-net-chip">Sin conexión</span>
+        </span>
+        <h1 id="offline-greeting">¡Hola!</h1>
+        <p id="offline-subtitle">Así va tu alcancía personal hoy</p>
+        <p class="regional-line">Perú · S/ PEN · 24 h · <span id="identity">Cargando copia local...</span></p>
+      </div>
+
+      <div class="finance-controls">
+        <button class="finance-pill privacy-toggle" type="button" id="offline-privacy-toggle" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.6"/></svg>
+          <span id="offline-privacy-label">Ocultar montos</span>
+        </button>
+
+        <nav class="account-switch" aria-label="Tipo de cuenta">
+          <button type="button" data-offline-account="personal" aria-current="page">Personal</button>
+          <button type="button" data-offline-account="profesional">Profesional</button>
+        </nav>
+
+        <button type="button" class="finance-pill theme-toggle-pill" id="offline-theme-toggle" aria-pressed="false">
+          <span id="offline-theme-icon" aria-hidden="true">🌙</span>
+          <span id="offline-theme-label">Oscuro</span>
+        </button>
+
+        <button type="button" class="finance-pill sync-pill" id="sync">
+          <span aria-hidden="true">↻</span>
+          <span id="sync-label">Sincronizar</span>
+        </button>
+
+        <a class="finance-pill online-link" id="online-link" href="/dashboard" hidden>Ir en línea</a>
+
+        <span class="finance-avatar" id="offline-avatar" title="Cuenta local">FL</span>
+      </div>
+    </header>
+
+    <div id="status-banner" class="offline-status-bar" role="status" hidden>
+      <span id="status"></span>
+      <button type="button" class="finance-pill" id="unhide-and-fetch" hidden>Mostrar montos y descargar copia</button>
+    </div>
+
+    <main id="app" hidden>
+      <!-- INICIO / RESUMEN -->
+      <section id="summary" class="dashboard-grid" aria-label="Resumen">
+        <div class="dashboard-column">
+          <section class="finance-card spending-hero" aria-labelledby="spending-title">
+            <div class="spending-top">
+              <h2 id="spending-title">Disponible para gastar hoy</h2>
+              <span class="finance-link" id="offline-pending-pill" hidden></span>
+            </div>
+            <strong class="hero-number" id="hero-available">S/ 0.00</strong>
+            <p id="hero-spending-copy">De tu alcancía diaria</p>
+            <div class="hero-progress" id="hero-progress-wrap">
+              <progress max="100" value="100" id="hero-progress-bar"></progress>
+              <span id="hero-progress-pct">100 % disponible</span>
+            </div>
+            <p class="finance-error" id="hero-over-limit" hidden></p>
+          </section>
+
+          <div class="finance-metrics">
+            <section class="finance-card metric">
+              <h2 id="metric-1-label">Saldo total</h2>
+              <strong id="metric-1-value">S/ 0.00</strong>
+              <p id="metric-1-hint">Ingresos menos gastos</p>
+            </section>
+            <section class="finance-card metric">
+              <h2 id="metric-2-label">Ingresos</h2>
+              <strong id="metric-2-value">S/ 0.00</strong>
+              <p>Este mes</p>
+            </section>
+            <section class="finance-card metric">
+              <h2 id="metric-3-label">Gastos</h2>
+              <strong id="metric-3-value">S/ 0.00</strong>
+              <p>Este mes</p>
+            </section>
+          </div>
+
+          <section class="finance-card envelopes">
+            <div class="card-heading">
+              <h2 id="envelopes-title">Sobres del mes</h2>
+              <span>Gasto por categoría</span>
+            </div>
+            <ul id="envelopes-list"></ul>
+            <p class="empty-copy" id="envelopes-empty" hidden>Aún no hay gastos por categoría este mes.</p>
+          </section>
+        </div>
+
+        <div class="dashboard-column">
+          <section class="finance-card recent-card">
+            <div class="card-heading">
+              <h2 id="recent-title">Movimientos recientes</h2>
+              <button type="button" class="finance-link" data-jump-view="movements">Ver todos</button>
+            </div>
+            <ul class="recent-list" id="recent-list"></ul>
+            <div class="finance-empty" id="recent-empty" hidden>
+              <span class="empty-icon" aria-hidden="true">↗</span>
+              <h3>Sin movimientos</h3>
+              <p>Registra tu primer gasto o ingreso incluso sin internet.</p>
+              <button type="button" class="finance-link" data-jump-view="register">Registrar movimiento</button>
+            </div>
+          </section>
+
+          <section class="finance-card quick-add">
+            <h2>¿Qué quieres registrar hoy?</h2>
+            <button type="button" class="quick-tile active-tile quick-manual" data-jump-view="register">
+              <span class="quick-icon" aria-hidden="true">+</span>
+              <span>
+                <strong>Registro manual</strong>
+                <small id="quick-manual-sub">Anota un gasto o ingreso en tu cuenta</small>
+              </span>
+            </button>
+            <div class="dashboard-quick-chips" id="quick-chips"></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- REGISTRAR -->
+      <section id="register" class="register-grid" hidden aria-label="Registrar movimiento">
+        <article class="finance-card movement-standalone">
+          <div class="card-heading" style="margin-bottom: 16px;">
+            <div>
+              <h2>Registrar movimiento</h2>
+              <span class="muted-copy">Se guarda en este dispositivo y se sincroniza automáticamente al volver la red.</span>
+            </div>
+          </div>
+
+          <div class="dashboard-quick-chips" id="register-chips" style="margin-bottom: 18px;"></div>
+
+          <form id="entry" class="entry-form">
+            <div class="segments" role="group" aria-label="Tipo de movimiento">
+              <button type="button" data-kind-btn="gasto" aria-pressed="true">Gasto</button>
+              <button type="button" data-kind-btn="ingreso" aria-pressed="false">Ingreso</button>
+              <input type="hidden" name="kind" value="gasto" />
+            </div>
+
+            <div class="form-row-2">
+              <label class="finance-field">
+                <span>Monto (S/)</span>
+                <input name="amount" type="number" step="0.01" min="0.01" inputmode="decimal" placeholder="0.00" required />
+              </label>
+              <label class="finance-field">
+                <span>Fecha</span>
+                <input name="date" type="date" required />
+              </label>
+            </div>
+
+            <label class="finance-field">
+              <span>Concepto</span>
+              <input name="concept" maxlength="80" placeholder="Ej. Almuerzo, pasaje, venta..." required />
+            </label>
+
+            <div class="form-row-2">
+              <label class="finance-field">
+                <span>Categoría</span>
+                <select name="category"></select>
+              </label>
+              <label class="finance-field">
+                <span>Cuenta</span>
+                <select name="entryAccount" id="entry-account">
+                  <option value="personal">Personal</option>
+                  <option value="profesional">Profesional</option>
+                </select>
+              </label>
+            </div>
+
+            <label class="finance-field">
+              <span>Nota (opcional)</span>
+              <input name="note" maxlength="140" placeholder="Detalle adicional" />
+            </label>
+
+            <div class="form-actions">
+              <button type="submit" class="primary-button">Guardar movimiento</button>
+              <button type="button" class="finance-pill" data-jump-view="summary">Cancelar</button>
+            </div>
+          </form>
+        </article>
+      </section>
+
+      <!-- PRESUPUESTOS -->
+      <section id="budgets" class="budgets-section" hidden aria-label="Presupuestos">
+        <article class="finance-card" style="padding: 24px 28px;">
+          <div class="card-heading" style="margin-bottom: 16px;">
+            <div>
+              <h2>Presupuestos del mes</h2>
+              <span>Control por categoría con tus movimientos guardados y pendientes</span>
+            </div>
+          </div>
+          <ul id="budget-list" class="budget-grid"></ul>
+          <p class="empty-copy" id="budgets-empty" hidden>No hay presupuestos configurados en esta cuenta.</p>
+        </article>
+      </section>
+
+      <!-- MOVIMIENTOS -->
+      <section id="movements" class="movements-section" hidden aria-label="Movimientos">
+        <article class="finance-card" style="padding: 24px 28px;">
+          <div class="card-heading" style="margin-bottom: 16px;">
+            <div>
+              <h2>Historial de movimientos</h2>
+              <span id="movements-count">0 registros</span>
+            </div>
+            <button type="button" class="finance-pill" data-jump-view="register">+ Nuevo</button>
+          </div>
+
+          <div class="movements-filters">
+            <input type="search" id="mov-search" class="filter-input" placeholder="Buscar por concepto o categoría..." />
+            <select id="mov-kind-filter" class="filter-select">
+              <option value="all">Todos</option>
+              <option value="gasto">Solo gastos</option>
+              <option value="ingreso">Solo ingresos</option>
+            </select>
+          </div>
+
+          <ul id="history" class="recent-list"></ul>
+          <p class="empty-copy" id="history-empty" hidden>No hay movimientos que coincidan con tu búsqueda.</p>
+        </article>
+      </section>
+    </main>
+
+    <div class="finance-notice" id="offline-toast" role="status" hidden>
+      <div class="notice-body">
+        <span class="notice-dot" aria-hidden="true"></span>
+        <span class="notice-text" id="offline-toast-text"></span>
+      </div>
+    </div>
+
+    <nav class="finance-nav" aria-label="Navegación principal">
+      <button type="button" data-view="summary" aria-current="page">Inicio</button>
+      <button type="button" data-view="register">Registrar</button>
+      <button type="button" data-view="budgets">Presupuestos</button>
+      <button type="button" data-view="movements">Movimientos</button>
+    </nav>
+  </div>
+
+  <script type="module" src="/pwa/offline.js?v=3"></script>
+</body>
+</html>

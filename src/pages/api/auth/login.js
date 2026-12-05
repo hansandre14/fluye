@@ -17,10 +17,13 @@ export async function POST(context) {
       if (retry) return json({ message: `Demasiados intentos. Vuelve a intentarlo en ${retry} segundos.` }, 429, { 'Retry-After': String(retry) });
       return json({ message: `Correo o contraseña incorrectos. Te quedan ${remaining} ${remaining === 1 ? 'intento' : 'intentos'}.` }, 401);
     }
+    if (user.suspended) {
+      return json({ message: 'Tu cuenta ha sido suspendida temporalmente. Contacta al administrador.' }, 403);
+    }
     if (!await startSession(context, user, data.get('remember') === 'on')) {
       return json({ message: 'Tu contraseña cambió. Intenta ingresar con la nueva.' }, 401);
     }
-    return json({ ok: true });
+    return json({ ok: true, next: user.role === 'admin' ? '/admin' : '/dashboard' });
   } catch {
     return json({ message: 'No pudimos completar el acceso. Inténtalo de nuevo.' }, 500);
   }

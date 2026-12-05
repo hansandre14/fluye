@@ -18,6 +18,7 @@ const statusMessage = statusKey ? t(statusKey) : '';
 <BaseLayout title={t('auth.title')} titleKey="auth.title">
   <main id="main-content" tabindex="-1" class="access">
     <aside class="intro" aria-label={t('auth.know')} data-i18n-aria-label="auth.know">
+      <a class="back-nav-link" href="/">← Volver al inicio</a>
       <Brand />
       <div class="intro-copy">
         <h1 data-i18n="auth.introTitle">{t('auth.introTitle')}</h1>
@@ -38,7 +39,7 @@ const statusMessage = statusKey ? t(statusKey) : '';
       <div class="login-panel">
         <header class="login-heading"><h2 id="login-title" data-i18n="auth.signInHeading">{t('auth.signInHeading')}</h2><p data-i18n="auth.welcome">{t('auth.welcome')}</p></header>
 
-        <div class="social-auth-grid" aria-label="Acceso rápido con redes sociales" data-google-client-id={googleClientId}>
+        <div class="social-auth-grid" aria-label="Acceso rápido con Google" data-google-client-id={googleClientId}>
           <button type="button" class="social-auth-btn social-google" data-open-oauth="google">
             <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
               <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.8C6.2 7.2 8.9 5 12 5z"/>
@@ -47,12 +48,6 @@ const statusMessage = statusKey ? t(statusKey) : '';
               <path fill="#34A853" d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.1 0-5.8-2.1-6.7-5l-3.7 2.8C3.5 19.9 7.4 23 12 23z"/>
             </svg>
             <span>Continuar con Google</span>
-          </button>
-          <button type="button" class="social-auth-btn social-facebook" data-open-oauth="facebook">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="#1877F2" aria-hidden="true">
-              <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
-            </svg>
-            <span>Continuar con Facebook</span>
           </button>
         </div>
 
@@ -95,12 +90,6 @@ const statusMessage = statusKey ? t(statusKey) : '';
           <path fill="#34A853" d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.1 0-5.8-2.1-6.7-5l-3.7 2.8C3.5 19.9 7.4 23 12 23z"/>
         </svg>
         <span>Registrarse con Google</span>
-      </button>
-      <button type="button" class="social-auth-btn social-facebook" data-open-oauth="facebook">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="#1877F2" aria-hidden="true">
-          <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
-        </svg>
-        <span>Registrarse con Facebook</span>
       </button>
     </div>
 

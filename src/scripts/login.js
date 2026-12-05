@@ -55,7 +55,7 @@ if (form instanceof HTMLFormElement) {
     try {
       const response = await fetch(form.action, { method: 'POST', body: data, signal: AbortSignal.timeout(10000) });
       const result = await response.json();
-      if (response.ok) { window.location.assign('/dashboard'); return; }
+      if (response.ok) { window.location.assign(result.next || '/dashboard'); return; }
       if (result.message) showServer(result.message); else showError('auth.failedLogin');
       if (response.status === 401) feedback(password, 'auth.checkCredentials');
     } catch {

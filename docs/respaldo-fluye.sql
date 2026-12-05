@@ -14,7 +14,10 @@ USE fluye;
 CREATE TABLE IF NOT EXISTS users (
   id CHAR(36) PRIMARY KEY, name VARCHAR(80) NOT NULL,
   email VARCHAR(254) COLLATE utf8mb4_bin NOT NULL UNIQUE,
-  password_hash VARCHAR(255) NOT NULL, created_at BIGINT NOT NULL
+  password_hash VARCHAR(255) NOT NULL,
+  role ENUM('user','admin') NOT NULL DEFAULT 'user',
+  status ENUM('active','suspended') NOT NULL DEFAULT 'active',
+  created_at BIGINT NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE IF NOT EXISTS sessions (
@@ -60,12 +63,48 @@ CREATE TABLE IF NOT EXISTS request_limits (
 SELECT DATABASE() AS esquema, VERSION() AS version_mysql;
 SHOW TABLES;
 
+
+CREATE TABLE IF NOT EXISTS category_budgets (
+  user_id CHAR(36) NOT NULL,
+  account ENUM('personal','profesional') NOT NULL,
+  period CHAR(7) NOT NULL,
+  category VARCHAR(80) NOT NULL,
+  amount INT NOT NULL CHECK (amount BETWEEN 1 AND 999999999),
+  PRIMARY KEY (user_id, account, period, category),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS user_profiles (
+ user_id CHAR(36) PRIMARY KEY,
+ first_name VARCHAR(80) NOT NULL,
+ last_name VARCHAR(80) NOT NULL DEFAULT '',
+ phone VARCHAR(30) NOT NULL DEFAULT '',
+ photo MEDIUMTEXT NULL,
+ theme ENUM('light','dark') NOT NULL DEFAULT 'light',
+ locale ENUM('es','qu') NOT NULL DEFAULT 'es',
+ budget_alerts BOOLEAN NOT NULL DEFAULT TRUE,
+ updated_at BIGINT NOT NULL,
+ FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS admin_audit_logs (
+  id CHAR(36) PRIMARY KEY,
+  admin_id CHAR(36) NOT NULL,
+  admin_email VARCHAR(254) NOT NULL,
+  action VARCHAR(60) NOT NULL,
+  target_email VARCHAR(254) NOT NULL DEFAULT '',
+  detail VARCHAR(255) NOT NULL DEFAULT '',
+  created_at BIGINT NOT NULL,
+  INDEX audit_created (created_at DESC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 -- Cuentas de usuario registradas
 INSERT INTO users (id, name, email, password_hash, created_at) VALUES ('b13c48a4-0115-4851-b21a-f1a7a033561c', 'Hans Andre Perez', 'hperezsequeiros@gmail.com', 'scrypt$c1d1ea8ef5f037a20c1c42c7d17483f7$a8f1c22cacb905fb660c25be131d7d99c1675d0123eb55b88767891214fc090ee52fa203566c05fcc567b0e859a1ee167380fcd29fadf1d1d071fb659c688c4b', 1794190997707) ON DUPLICATE KEY UPDATE name=VALUES(name), password_hash=VALUES(password_hash);
 INSERT INTO users (id, name, email, password_hash, created_at) VALUES ('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d', 'Hans Andre', '222184@unamba.edu.pe', 'scrypt$44f938856df7b9e11ab6b42d3fefe0db$a2520d0b78fd37fffe4c67289be0b44a85bec8723b74c1e6a6fe914b82c82ae56b7d9648403d027b34e26b0991f9ad93784a8cb1ac918d71aecf8617f5329cf4', 1794193000000) ON DUPLICATE KEY UPDATE name=VALUES(name), password_hash=VALUES(password_hash);
 INSERT INTO users (id, name, email, password_hash, created_at) VALUES ('e8e3991b-13f6-48ce-83db-56090d7c25ca', 'Andre Sequeiros', 'hanss.12@gmail.com', 'scrypt$6648df8cc18e118342a0e107a2e3f4de$46356a865a5c4e43fff30b85f8f74d5333367c6a0d1aad4f9435e0952a0b1929e7147f8fc595eee6af3340d388ec09ac69ef1d2320726e4b51cba93ecf88f456', 1794193318012) ON DUPLICATE KEY UPDATE name=VALUES(name), password_hash=VALUES(password_hash);
 INSERT INTO users (id, name, email, password_hash, created_at) VALUES ('b9dd9345-577c-420a-8747-a2a8aad99126', 'franco', 'franco@gmail.com', 'scrypt$b3a828a3d2d2b01163d2eeab5c49070f$01a28cfc01871203535f6e215456e781cd090cab41e477ef9c21079f25deeef2e772ac7af072698e481eec0fbf130ed60e8fec41c62f5761a7cfe6b1a0dff120', 1795910401253) ON DUPLICATE KEY UPDATE name=VALUES(name), password_hash=VALUES(password_hash);
 INSERT INTO users (id, name, email, password_hash, created_at) VALUES ('2fc18a68-d066-44cf-b1fa-bea69cb3c301', 'David Guevara Chipa', 'davidguevarachingo16@gmail.com', 'scrypt$eac3aa67030f17f0eb38aff093d82a16$4555de3b0c0bf450f48285f9379d7d16d9840ea10837fa04d4c7a95a29badfcca15cfa14e962aee435657bbdc5a80b9aca7cf034477e9a9a8ba525115aa723d6', 1795913074133) ON DUPLICATE KEY UPDATE name=VALUES(name), password_hash=VALUES(password_hash);
+INSERT INTO users (id, name, email, password_hash, created_at) VALUES ('c90e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a', 'Administrador Fluye', 'admin@fluye.pe', 'scrypt$1c642c748b96ea26acd73655f7fe78a5$b656eed0cd85e347f1a2b44081e8b1f2c594dfd1cd5cceaccb1c28a677baca3fc2e370872e6c7290ea78daf0cd58143fb6cd42a975d90199009b96ce1fc03be8', 1796483780485) ON DUPLICATE KEY UPDATE name=VALUES(name), password_hash=VALUES(password_hash);
 
 -- Movimientos registrados
 INSERT INTO movements (id, user_id, account, kind, amount, concept, category, date, note, created_at, deleted_at) VALUES ('41111111-4444-4555-8666-000000000001', 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d', 'personal', 'ingreso', 250000, 'Sueldo mensual', 'Salario', '2026-08-05', 'Abono de remuneración mensual en cuenta sueldo', 1790000120000, NULL) ON DUPLICATE KEY UPDATE account=VALUES(account), kind=VALUES(kind), amount=VALUES(amount), concept=VALUES(concept), category=VALUES(category), date=VALUES(date), note=VALUES(note), deleted_at=VALUES(deleted_at);
@@ -1527,6 +1566,8 @@ INSERT INTO daily_limits (user_id, account, amount) VALUES ('a1b2c3d4-e5f6-4a7b-
 INSERT INTO daily_limits (user_id, account, amount) VALUES ('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d', 'profesional', 35000) ON DUPLICATE KEY UPDATE amount=VALUES(amount);
 INSERT INTO daily_limits (user_id, account, amount) VALUES ('b13c48a4-0115-4851-b21a-f1a7a033561c', 'personal', 50000) ON DUPLICATE KEY UPDATE amount=VALUES(amount);
 INSERT INTO daily_limits (user_id, account, amount) VALUES ('b13c48a4-0115-4851-b21a-f1a7a033561c', 'profesional', 35000) ON DUPLICATE KEY UPDATE amount=VALUES(amount);
+INSERT INTO daily_limits (user_id, account, amount) VALUES ('c90e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a', 'personal', 15000) ON DUPLICATE KEY UPDATE amount=VALUES(amount);
+INSERT INTO daily_limits (user_id, account, amount) VALUES ('c90e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a', 'profesional', 35000) ON DUPLICATE KEY UPDATE amount=VALUES(amount);
 
 SELECT * FROM users;
 SELECT * FROM movements;

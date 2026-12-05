@@ -5,6 +5,9 @@ import { parseMovement, saveMovement, setDeleted } from '../../../server/movemen
 export async function POST(context) {
   const { response, user, data } = await financeForm(context);
   if (response) return response;
+  if (user.role === 'admin') {
+    return json({ message: 'La cuenta de administración solo gestiona usuarios y auditoría, no registra movimientos.' }, 403);
+  }
   const action = data.get('action');
   const next = financeReturn(data.get('returnTo'), context.url.origin, data.get('account'));
   if (action === 'crear' || action === 'editar') {
