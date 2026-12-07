@@ -112,6 +112,7 @@ const quickCategories = [
     </div>
   </div>
   <form method="post" action="/api/movimientos" data-mutation data-movement-form data-defaults={JSON.stringify(defaults)} data-categories={JSON.stringify(CATEGORIES)} data-account={account} data-today={date} data-today-label={dateLabel(date)}>
+    <input type="hidden" name="capture_source" value={movement?.capture_source || 'manual'} />
     <input type="hidden" name="action" value={movement ? 'editar' : 'crear'} />
     <input type="hidden" name="id" value={movement?.id ?? randomUUID()} />
     <input type="hidden" name="returnTo" value={returnTo} />

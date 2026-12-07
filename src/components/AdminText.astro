@@ -1,0 +1,6 @@
+---
+import { getLocale, createTranslator } from '../i18n/index.js';
+const { k, tag: Tag = 'span', params = {}, ...attributes } = Astro.props;
+const t = createTranslator(getLocale(Astro));
+---
+<Tag {...attributes} data-i18n={'admin.' + k} data-i18n-params={JSON.stringify(params)}>{t('admin.' + k, params)}</Tag>

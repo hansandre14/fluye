@@ -69,6 +69,11 @@ const t = createTranslator(locale);
         </div>
       </div>
     </div>
+    <aside class="pwa-update-notice" data-pwa-update hidden aria-label="Actualización de Fluye">
+      <p role="status">Hay una nueva versión de Fluye. Guarda lo que estás escribiendo antes de actualizar.</p>
+      <button type="button" data-pwa-update-accept>Actualizar ahora</button>
+      <button type="button" data-pwa-update-dismiss>Más tarde</button>
+    </aside>
     <slot />
     <script>
       import { setText } from '../i18n/client.js';

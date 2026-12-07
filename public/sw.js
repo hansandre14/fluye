@@ -1,5 +1,5 @@
-/* Fluye PWA v2: only public, explicitly listed resources enter Cache Storage. */
-const CACHE = 'fluye-pwa-public-v2';
+/* Fluye PWA v4: only public, explicitly listed resources enter Cache Storage. */
+const CACHE = 'fluye-pwa-public-v4';
 const PUBLIC_FILES = [
   '/offline.html', '/instalar.html', '/pwa/offline.css', '/pwa/offline.js',
   '/pwa/lite-store.js', '/manifest.webmanifest', '/icons/fluye.svg', '/icons/fluye-192.png',
@@ -10,7 +10,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     await cache.addAll(PUBLIC_FILES);
-    if (typeof self.skipWaiting === 'function') await self.skipWaiting();
+
   })());
 });
 
@@ -31,6 +31,11 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      if (!url.search && PUBLIC_FILES.includes(url.pathname)) {
+        const cached = await cache.match(url.pathname);
+        if (cached) return cached;
+      }
       try {
         const fresh = await fetch(request);
         if (fresh.ok && !url.search && PUBLIC_FILES.includes(url.pathname)) {
@@ -48,26 +53,19 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (PUBLIC_FILES.includes(url.pathname)) {
+  if (!url.search && PUBLIC_FILES.includes(url.pathname)) {
     event.respondWith((async () => {
-      try {
-        const fresh = await fetch(request);
-        if (fresh.ok) {
-          const cache = await caches.open(CACHE);
-          if (typeof cache.put === 'function') await cache.put(url.pathname, fresh.clone());
-        }
-        return fresh;
-      } catch {
-        const cache = await caches.open(CACHE);
-        return (await cache.match(url.pathname)) || Response.error();
-      }
+      const cache = await caches.open(CACHE);
+      const cached = await cache.match(url.pathname);
+      if (cached) return cached;
+      return fetch(request);
     })());
   }
 });
 
 // Activated explicitly by the user preparing the new offline mode.
 self.addEventListener('message', (event) => {
-  if (event.data?.type === 'ACTIVATE_LITE' && typeof self.skipWaiting === 'function') {
+  if (['ACTIVATE_LITE', 'ACTIVATE_UPDATE'].includes(event.data?.type) && typeof self.skipWaiting === 'function') {
     self.skipWaiting();
   }
 });

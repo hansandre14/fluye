@@ -1693,3 +1693,5 @@ html[data-theme="dark"] .budget-alert { background:#2b2315; color:#fde68a; }
 .finance-controls .profile-direct-link .finance-avatar{display:inline-grid}
 
 .dashboard-home-grid .quick-tile{display:flex;flex-direction:row;gap:12px;text-align:left;align-items:center}.dashboard-home-grid .quick-tile>svg{flex:0 0 22px}.dashboard-home-grid .quick-tile strong{display:block}.dashboard-home-grid .quick-tile small{display:block;line-height:1.5;margin-top:3px}
+
+.finance-sync-notice{display:flex;gap:16px;align-items:center;justify-content:space-between;padding:14px 18px;margin:0 0 18px;border:1px solid #e7bd77;border-radius:16px;background:#fff8e8;color:#593e10}.finance-sync-notice[hidden]{display:none}.finance-sync-notice p{margin:0}.finance-sync-notice button{flex-shrink:0}@media(max-width:600px){.finance-sync-notice{align-items:flex-start;flex-direction:column}}

@@ -1,10 +1,32 @@
-// Register Service Worker in secure contexts (HTTPS or localhost) so PWA install works in dev tunnel & prod.
+// La nueva version espera hasta que el usuario decide actualizar.
+let waitingRegistration;
+let updateRequested = false;
+const notice = document.querySelector('[data-pwa-update]');
+const showUpdate = (registration) => {
+  if (!registration.waiting || !navigator.serviceWorker.controller) return;
+  waitingRegistration = registration;
+  if (notice) notice.hidden = false;
+};
 if ('serviceWorker' in navigator && window.isSecureContext) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })
-      .catch((error) => console.warn('Fluye PWA: no se pudo activar el modo sin conexión.', error));
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (updateRequested) location.reload();
+  });
+  window.addEventListener('load', async () => {
+    try {
+      const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' });
+      showUpdate(registration);
+      registration.addEventListener('updatefound', () => {
+        registration.installing?.addEventListener('statechange', () => showUpdate(registration));
+      });
+    } catch (error) { console.warn('Fluye PWA: no se pudo preparar el modo sin conexión.', error); }
   }, { once: true });
 }
+document.querySelector('[data-pwa-update-accept]')?.addEventListener('click', () => {
+  if (!waitingRegistration?.waiting) return;
+  updateRequested = true;
+  waitingRegistration.waiting.postMessage({ type: 'ACTIVATE_UPDATE' });
+});
+document.querySelector('[data-pwa-update-dismiss]')?.addEventListener('click', () => { if (notice) notice.hidden = true; });
 
 let installPrompt = null;
 const standalone = window.matchMedia('(display-mode: standalone)');

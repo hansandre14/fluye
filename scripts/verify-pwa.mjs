@@ -21,15 +21,15 @@ function worker() {
   const cache = { async addAll(paths) {
     for (const path of paths) { assert.ok(existsSync(root + 'public' + path), path); resources.set(path, new Response(path)); }
   }, async match(path) { return resources.get(path)?.clone(); } };
-  const deleted = [];
+  const deleted = []; let skipped = 0;
   const ctx = {
-    self: { location: { origin: 'https://fluye.test' }, clients: { claim: async () => {} }, addEventListener(type, handler) { handlers[type] = handler; } },
-    caches: { open: async () => cache, keys: async () => ['fluye-pwa-public-v0', 'another-app', 'fluye-pwa-public-v2'], delete: async (name) => { deleted.push(name); } },
+    self: { skipWaiting: async () => { skipped++; }, location: { origin: 'https://fluye.test' }, clients: { claim: async () => {} }, addEventListener(type, handler) { handlers[type] = handler; } },
+    caches: { open: async () => cache, keys: async () => ['fluye-pwa-public-v0', 'another-app', 'fluye-pwa-public-v2', 'fluye-pwa-public-v3', 'fluye-pwa-public-v4'], delete: async (name) => { deleted.push(name); } },
     fetch: async (request) => { requested = request; if (offline) throw Error('Offline'); return new Response('network'); },
     URL, Response,
   };
   vm.runInNewContext(readFileSync(root + 'public/sw.js', 'utf8'), ctx);
-  return { handlers, resources, deleted, goOffline() { offline = true; }, get requested() { return requested; } };
+  return { handlers, resources, deleted, get skipped() { return skipped; }, goOffline() { offline = true; }, get requested() { return requested; } };
 }
 function request(path, mode = 'navigate', method = 'GET') {
   return { url: 'https://fluye.test' + path, mode, method };
@@ -61,5 +61,17 @@ test('Navegación financiera va a red; offline devuelve página pública sin dat
 test('Actualización borra solo cachés antiguas de Fluye', async () => {
   const w = worker(); let ready;
   w.handlers.activate({ waitUntil(p) { ready = p; } }); await ready;
-  assert.deepEqual(w.deleted, ['fluye-pwa-public-v0']);
+  assert.deepEqual(w.deleted, ['fluye-pwa-public-v0', 'fluye-pwa-public-v2', 'fluye-pwa-public-v3']);
+});
+
+test('La actualización espera confirmación y los recursos públicos conservan su versión', async () => {
+  const w = worker(); let ready;
+  w.handlers.install({ waitUntil(p) { ready = p; } }); await ready;
+  assert.equal(w.skipped, 0);
+  assert.equal(await (await dispatch(w, request('/pwa/offline.js', 'cors'))).text(), '/pwa/offline.js');
+  assert.equal(await (await dispatch(w, request('/offline.html'))).text(), '/offline.html');
+  w.handlers.message({ data: { type: 'IGNORED' } });
+  assert.equal(w.skipped, 0);
+  w.handlers.message({ data: { type: 'ACTIVATE_UPDATE' } });
+  assert.equal(w.skipped, 1);
 });

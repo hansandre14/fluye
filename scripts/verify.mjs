@@ -7,6 +7,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { closeDatabase, database, databaseConfig, one, query } from '../src/server/database.js';
 import { SMTPServer } from 'smtp-server';
 import { today } from '../src/lib/finance.js';
+import { performAdminAction, getAdminDashboardData } from '../src/server/admin.js';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
 const main = databaseConfig();
@@ -30,6 +31,7 @@ const { port } = reservation.address();
 await new Promise((resolve) => reservation.close(resolve));
 const origin = `http://127.0.0.1:${port}`;
 const inbox = [];
+const adminFixtures = [];
 const smtp = new SMTPServer({
   authOptional: true,
   disabledCommands: ['STARTTLS'],
@@ -57,7 +59,7 @@ async function start() {
   server = spawn(process.execPath, ['dist/server/entry.mjs'], {
     cwd: project,
     env: {
-      ...process.env, HOST: '127.0.0.1', PORT: String(port), GOOGLE_CLIENT_ID: 'fluye-test.apps.googleusercontent.com',
+      ...process.env, HOST: '127.0.0.1', PORT: String(port), FLUYE_MAIL_PROVIDER: 'smtp', GOOGLE_CLIENT_ID: 'fluye-test.apps.googleusercontent.com',
       FLUYE_PUBLIC_ORIGIN: origin, FLUYE_SMTP_HOST: '127.0.0.1',
       FLUYE_SMTP_PORT: String(smtpPort), FLUYE_SMTP_FROM: 'Fluye QA <qa@fluye.local>', FLUYE_SMTP_LOCAL: '1',
     },
@@ -292,6 +294,71 @@ try {
   const resetSession = await login(newPassword);
   assert.equal(resetSession.status, 200);
   assert.match(await (await get('/movimientos?pagina=2', cookieOf(resetSession))).text(), /Nómina de prueba/);
+  const beforeSummary = inbox.length;
+  assert.equal((await post('/api/seguridad', { action: 'send-summary' }, cookieOf(resetSession))).status, 200);
+  assert.equal(inbox.length, beforeSummary + 1, 'El resumen debe llegar realmente al servidor SMTP de prueba.');
+  const changedPassword = randomBytes(24).toString('base64url');
+  const otherSession = cookieOf(await login(newPassword));
+  assert.equal((await post('/api/seguridad', { action: 'change-password', currentPassword: newPassword, newPassword: changedPassword, confirmPassword: changedPassword }, cookieOf(resetSession))).status, 200);
+  assert.equal((await get('/dashboard', otherSession)).status, 302, 'Cambiar contraseña revoca las otras sesiones.');
+  const ordinaryCookie = cookieOf(await login(changedPassword));
+  assert.equal((await get('/admin', ordinaryCookie)).status, 302);
+  const adminUser = await one('SELECT id,email FROM users WHERE email=?', ['otra@fluye.local']);
+  await query("UPDATE users SET role='admin' WHERE id=?", [adminUser.id]);
+  const adminLogin = await post('/api/auth/login', {email:adminUser.email,password});
+  assert.equal(adminLogin.status,200);
+  const adminCookie = cookieOf(adminLogin);
+  const panel = await get('/admin',adminCookie);
+  assert.equal(panel.status,200);
+  const panelHtml = await panel.text();
+  assert.match(panelHtml,/Directorio de usuarios/);
+  assert.match(panelHtml,/data-admin-confirm/);
+  const adminPost = (body,cookie=adminCookie,requestOrigin=origin) => fetch(origin+'/api/admin', {
+    method:'POST',headers:{accept:'application/json',origin:requestOrigin,cookie},
+    body:new URLSearchParams({confirmed:'1',...body}),redirect:'manual',signal:AbortSignal.timeout(15000),
+  });
+  assert.equal((await adminPost({action:'suspend',userId:saved.id},ordinaryCookie)).status,403);
+  assert.equal((await adminPost({action:'suspend',userId:saved.id},adminCookie,'https://other.example')).status,403);
+  assert.equal((await adminPost({action:'suspend',userId:saved.id,confirmed:'0'})).status,400);
+  assert.equal((await adminPost({action:'toggle-status',userId:saved.id})).status,400);
+  assert.equal((await adminPost({action:'suspend',userId:adminUser.id,expectedStatus:'active'})).status,400);
+  const beforeLogs = Number((await one('SELECT COUNT(*) AS total FROM admin_audit_logs')).total);
+  const concurrent = await Promise.all([adminPost({action:'suspend',userId:saved.id,expectedStatus:'active'}),adminPost({action:'suspend',userId:saved.id,expectedStatus:'active'})]);
+  assert.deepEqual(concurrent.map(r=>r.status),[200,200]);
+  assert.equal((await one('SELECT status FROM users WHERE id=?',[saved.id])).status,'suspended');
+  assert.equal(Number((await one('SELECT COUNT(*) AS total FROM admin_audit_logs')).total),beforeLogs+1,'Reintentar no duplica la auditoria.');
+  assert.equal((await get('/dashboard',ordinaryCookie)).status,302);
+  assert.equal((await adminPost({action:'reactivate',userId:saved.id,expectedStatus:'active'})).status,409);
+  assert.equal((await adminPost({action:'reactivate',userId:saved.id,expectedStatus:'suspended'})).status,200);
+  await assert.rejects(performAdminAction({admin:{id:adminUser.id,email:'x'.repeat(300)},action:'suspend',targetUserId:saved.id,expectedStatus:'active'}));
+  assert.equal((await one('SELECT status FROM users WHERE id=?',[saved.id])).status,'active','Si falla la auditoria, se revierte la suspension.');
+  for(let i=0;i<12;i++){
+    const id=randomUUID();adminFixtures.push(id);
+    await query('INSERT INTO users (id,name,email,password_hash,created_at) VALUES (?,?,?,?,?)',[id,'Admin fixture '+i,'admin-fixture-'+i+'@example.invalid',saved.password_hash,Date.now()+i]);
+  }
+  const directory=await getAdminDashboardData(new URLSearchParams({q:'Admin fixture',pagina:'2'}));
+  assert.equal(directory.usersPage.total,12);assert.equal(directory.users.length,2);
+  const literal=await getAdminDashboardData(new URLSearchParams({q:'%'}));
+  assert.equal(literal.usersPage.total,0,'La busqueda trata % como texto.');
+  const history=await getAdminDashboardData(new URLSearchParams({historial:email,accion:'RESTRINGIR_CUENTA'}));
+  assert.equal(history.auditPage.total,1);
+  const invalidRange=await getAdminDashboardData(new URLSearchParams({desde:'2026-12-31',hasta:'2026-01-01'}));
+  assert.equal(invalidRange.filters.invalidRange,true);assert.equal(invalidRange.auditLogs.length,0);
+  const quPanel=await (await get('/admin?lang=qu',adminCookie)).text();
+  assert.match(quPanel,/Ruwaqkuna sinri/);
+  const mailboxCount=inbox.length;
+  assert.equal((await adminPost({action:'check-smtp'})).status,200);
+  assert.equal(inbox.length,mailboxCount,'Verificar SMTP no envia mensajes.');
+  const service=await one('SELECT state FROM admin_service_checks WHERE service=?',['smtp']);
+  assert.equal(service.state,'ok');
+  const channels=await one("SELECT COUNT(*) AS total FROM movements WHERE user_id=? AND capture_source='manual'",[saved.id]);
+  assert.ok(Number(channels.total)>0);
+  if(process.env.FLUYE_BROWSER_ADMIN==='1') {
+    const {verifyAdminBrowser}=await import('./verify-admin-browser.mjs');
+    await verifyAdminBrowser({origin,cookie:adminCookie,fixtureEmail:'admin-fixture-0@example.invalid'});
+  }
+  console.log('OK: permisos admin, confirmacion, acciones idempotentes, rollback de auditoria, filtros, paginacion, idioma y SMTP real sin envio.');
+  console.log('OK: correo de resumen enviado y cambio de contraseña revoca otras sesiones.');
   console.log('OK: registro en MySQL, acceso, correo SMTP recibido, token vencido, uso único concurrente y revocación de sesiones.');
   console.log('OK: Dashboard, límite diario, privacidad, registro idempotente, cuentas separadas, aislamiento de usuario, filtros, paginación, CSV, edición, eliminación y deshacer.');
 } catch (error) {
@@ -300,6 +367,9 @@ try {
   await stop();
   await new Promise((resolve) => smtp.close(resolve));
   try {
+    for (const id of adminFixtures) await query('DELETE FROM users WHERE id=?',[id]);
+    await query('DELETE FROM admin_audit_logs');
+    await query('DELETE FROM admin_service_checks');
     await query('DELETE FROM users WHERE email IN (?, ?)', [email, 'otra@fluye.local']);
     await query('DELETE FROM login_attempts');
     await query('DELETE FROM request_limits');

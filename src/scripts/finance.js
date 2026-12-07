@@ -184,6 +184,8 @@ if (entry instanceof HTMLFormElement) {
 
 
     function parseSpokenFinance(transcript) {
+      const source = container.querySelector('[name="capture_source"]');
+      if (source) source.value = 'voice';
       const text = String(transcript || '').trim();
       const lower = text.toLowerCase();
       const isIncome = /(cobr[eé]|recib[ií]|sueldo|quincena|honorarios|venta|ingreso|dep[oó]sito|pagaron)/.test(lower);
@@ -457,6 +459,8 @@ if (entry instanceof HTMLFormElement) {
         });
 
         previewBox?.classList.remove('is-scanning');
+        const source = container.querySelector('[name="capture_source"]');
+        if (source) source.value = 'ocr';
         applySmartFill({
           kindVal: extracted.kind,
           amountVal: extracted.amount || '',

@@ -51,6 +51,10 @@ const profilePrefs = await getProfile(user);
       </div>
     </header>
 
+    <aside class="finance-sync-notice" data-sync-notice hidden>
+      <p data-sync-message role="status"></p>
+      <button type="button" class="finance-pill" data-sync-retry>Reintentar sincronización</button>
+    </aside>
     <main id="finance-main" tabindex="-1"><slot /></main>
     <nav class="finance-nav" aria-label={t('layout.navigation')} data-i18n-aria-label="layout.navigation">
       <a href={'/dashboard' + accountQuery} aria-current={page === '/dashboard' ? 'page' : undefined}><span data-i18n="layout.home">{t('layout.home')}</span></a>

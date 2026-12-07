@@ -22,7 +22,7 @@ export function parseMovement(data) {
   if (!CATEGORIES[kind].includes(category)) return { error: 'Elige una categoría para este tipo de movimiento.' };
   if (!validDate(date) || date > today()) return { error: 'Elige una fecha válida, de hoy o anterior.' };
   if (note.length > 400) return { error: 'La nota puede tener hasta 400 caracteres.' };
-  return { id, kind, account, amount, concept, category, date, note };
+  return { id, kind, account, amount, concept, category, date, note, captureSource: ['manual','voice','ocr'].includes(value(data,'capture_source')) ? value(data,'capture_source') : 'manual' };
 }
 
 export async function saveMovement(userId, movement, edit = false) {
@@ -34,8 +34,8 @@ export async function saveMovement(userId, movement, edit = false) {
     return Boolean(result.affectedRows);
   }
   try {
-    await query(`INSERT INTO movements (id, user_id, account, kind, amount, concept, category, date, note, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [id, userId, ...fields, Date.now()]);
+    await query(`INSERT INTO movements (id, user_id, account, kind, amount, concept, category, date, note, created_at, capture_source)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [id, userId, ...fields, Date.now(), movement.captureSource || 'manual']);
     return true;
   } catch (error) {
     if (error.code !== 'ER_DUP_ENTRY') throw error;

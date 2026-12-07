@@ -475,6 +475,7 @@ $('#entry').addEventListener('submit', async (event) => {
   btn.disabled = true;
   try {
     await enqueue(userId, {
+      capture_source: 'manual',
       kind: values.kind,
       amount: values.amount,
       concept: values.concept,

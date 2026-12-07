@@ -1,0 +1,17 @@
+---
+import { createTranslator, getLocale } from '../i18n/index.js';
+import AdminText from './AdminText.astro';
+const { action, target = null, returnTo = '/admin', disabled = false } = Astro.props;
+const t = createTranslator(getLocale(Astro));
+---
+<form method="post" action="/api/admin" data-admin-action data-action={action} data-target-name={target?.name || ''} data-target-email={target?.email || ''}>
+  <input type="hidden" name="action" value={action} />
+  <input type="hidden" name="userId" value={target?.id || ''} />
+  <input type="hidden" name="expectedStatus" value={target?.status || ''} />
+  <input type="hidden" name="returnTo" value={returnTo} />
+  <input type="hidden" name="confirmed" value="0" />
+  <button type="submit" disabled={disabled} data-initial-disabled={disabled ? "true" : undefined} class:list={['admin-mini-btn', { danger: action === 'suspend' }]}
+    aria-label={target ? t('admin.actionFor', {action:t('admin.actions.'+action),name:target.name}) : t('admin.actions.'+action)}>
+    <AdminText k={'actions.' + action} />
+  </button>
+</form>

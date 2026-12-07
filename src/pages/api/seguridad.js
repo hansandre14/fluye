@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { SESSION_COOKIE, currentUser, json, sameOrigin, startSession } from '../../server/auth.js';
 import { one, query } from '../../server/database.js';
 import { hashPassword, verifyPassword } from '../../server/passwords.js';
-import { mailConfig } from '../../server/mail.js';
+import { mailConfig, sendMail } from '../../server/mail.js';
+import { takeRequest } from '../../server/request-limits.js';
 import { dashboardData } from '../../server/movements.js';
 import { soles } from '../../lib/finance.js';
 
@@ -54,6 +55,7 @@ export async function POST(context) {
 
     const nextHash = await hashPassword(newPassword);
     await query('UPDATE users SET password_hash = ? WHERE id = ?', [nextHash, user.id]);
+    await query('DELETE FROM sessions WHERE user_id = ?', [user.id]);
     await startSession(context, { ...user, password_hash: nextHash }, false);
     return json({ ok: true, message: 'Tu contraseña se actualizó correctamente.' });
   }
@@ -80,6 +82,7 @@ export async function POST(context) {
     if (!cfg) {
       return json({ message: 'El envío de correos aún no está configurado en el servidor.' }, 503);
     }
+    if (!await takeRequest('summary-email', user.id, 2, 60000)) return json({ message: 'Espera un minuto antes de solicitar otro resumen.' }, 429);
     const [personal, profesional] = await Promise.all([
       dashboardData(user.id, 'personal'),
       dashboardData(user.id, 'profesional'),
@@ -96,10 +99,11 @@ export async function POST(context) {
       `Puedes revisar todos tus detalles en ${cfg.origin}/dashboard`,
     ].join('\n');
 
+    const safeName = user.name.replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
     const html = `
       <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#1f2430;background:#ffffff;border:1px solid #e2e5de;border-radius:16px;">
         <h2 style="margin:0 0 8px;color:#0f7972;">Resumen financiero de Fluye</h2>
-        <p style="margin:0 0 18px;color:#5a6270;">Hola <strong>${user.name}</strong>, este es tu estado actual:</p>
+        <p style="margin:0 0 18px;color:#5a6270;">Hola <strong>${safeName}</strong>, este es tu estado actual:</p>
         <div style="padding:14px 16px;border-radius:12px;background:#e5f1ed;margin-bottom:12px;">
           <strong style="color:#075e58;">Cuenta Personal</strong><br/>
           Saldo: <strong>${soles(personal.balance)}</strong> · Ingresos: ${soles(personal.income)} · Gastos: ${soles(personal.expenses)}
@@ -113,7 +117,7 @@ export async function POST(context) {
     `;
 
     try {
-      await cfg.transport.sendMail({ from: cfg.from, to: user.email, subject, text, html });
+      await sendMail(cfg, { from: cfg.from, to: user.email, subject, text, html });
       return json({ ok: true, message: `Enviamos tu resumen actualizado a ${user.email}.` });
     } catch {
       return json({ message: 'No pudimos enviar el correo en este momento. Intenta más tarde.' }, 502);

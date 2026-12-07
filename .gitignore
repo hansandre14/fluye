@@ -7,7 +7,10 @@ dist/
 *.log
 .sessions/
 data/*
-!data/respaldo-fluye.json
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+
+# Respaldos privados y herramientas locales
+docs/respaldo-fluye.sql
+.tools/

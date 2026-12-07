@@ -15,7 +15,8 @@
     "verify": "node ./scripts/verify.mjs",
     "verify:i18n": "node scripts/verify-i18n.mjs",
     "verify:pwa": "node --test scripts/verify-pwa.mjs",
-    "verify:ocr": "node --test scripts/verify-ocr.mjs"
+    "verify:ocr": "node --test scripts/verify-ocr.mjs",
+    "verify:mail": "node --test scripts/verify-mail.mjs"
   },
   "dependencies": {
     "@astrojs/node": "^10.0.0",

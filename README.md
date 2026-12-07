@@ -87,3 +87,10 @@ GOOGLE_CLIENT_ID=CLIENT_ID_DEL_PROYECTO_GOOGLE
 Gmail requiere verificación en dos pasos y una contraseña de aplicación; no uses la contraseña habitual. El enlace de recuperación llega únicamente al correo, vence en 15 minutos y sirve una sola vez. Nunca publiques `.env`. Al publicar Fluye, cambia `FLUYE_PUBLIC_ORIGIN` por su URL HTTPS accesible para los usuarios.
 
 Quien administra Google Cloud debe editar el cliente OAuth de tipo Aplicación web y añadir, en Orígenes de JavaScript autorizados, `http://localhost:3001` y `http://127.0.0.1:3001` (sin rutas). Copia su Client ID en `GOOGLE_CLIENT_ID`. Si la aplicación está en pruebas, añade las cuentas autorizadas como usuarios de prueba. Reinicia el servidor después de modificar `.env`; para producción vuelve a compilar. El servidor verifica el token y su audiencia antes de crear una sesión. El Client Secret no se necesita para este flujo de popup.
+
+
+### Correo HTTPS y publicación temporal
+
+Railway Hobby requiere correo por API HTTPS. Fluye admite Brevo para recuperación y resúmenes; SMTP continúa disponible para desarrollo local. La guía de configuración está en [CORREO-HTTPS.md](docs/CORREO-HTTPS.md) y el despliegue en [PUBLICACION.md](docs/PUBLICACION.md). Ejecuta `npm run verify:mail` para comprobar la integración sin envíos reales.
+
+Los respaldos de cuentas y movimientos son privados. No se versionan `data/` ni `docs/respaldo-fluye.sql`; usa un canal privado para trasladarlos entre equipos.

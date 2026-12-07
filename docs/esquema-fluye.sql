@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS login_attempts (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE IF NOT EXISTS movements (
+  capture_source ENUM('unknown','manual','voice','ocr') NOT NULL DEFAULT 'unknown',
   id CHAR(36) PRIMARY KEY, user_id CHAR(36) NOT NULL,
   account ENUM('personal','profesional') NOT NULL,
   kind ENUM('gasto','ingreso') NOT NULL,
@@ -91,4 +92,11 @@ CREATE TABLE IF NOT EXISTS admin_audit_logs (
   detail VARCHAR(255) NOT NULL DEFAULT '',
   created_at BIGINT NOT NULL,
   INDEX audit_created (created_at DESC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS admin_service_checks (
+ service VARCHAR(30) PRIMARY KEY,
+ config_hash CHAR(64) NOT NULL,
+ state ENUM('ok','error') NOT NULL,
+ checked_at BIGINT NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

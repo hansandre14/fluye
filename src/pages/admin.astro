@@ -3,258 +3,125 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Brand from '../components/Brand.astro';
 import ContrastToggle from '../components/ContrastToggle.astro';
 import LanguageSelector from '../components/LanguageSelector.astro';
+import T from '../components/AdminText.astro';
+import Action from '../components/AdminAction.astro';
 import { currentUser } from '../server/auth.js';
-import { getAdminDashboardData } from '../server/admin.js';
+import { getAdminDashboardData, AUDIT_ACTIONS } from '../server/admin.js';
+import { getLocale, createTranslator, messageAt, dictionaries } from '../i18n/index.js';
 import '../styles/finance.css';
 import '../styles/admin.css';
-
-Astro.response.headers.set('Cache-Control', 'no-store');
-const user = Astro.locals.user ?? await currentUser(Astro);
-if (!user) return Astro.redirect('/login');
-if (user.role !== 'admin') return Astro.redirect('/dashboard');
-
-const data = await getAdminDashboardData();
-const aviso = Astro.url.searchParams.get('aviso');
-const errorMsg = Astro.url.searchParams.get('error');
-
-const formatTs = (ts) => new Intl.DateTimeFormat('es-PE', {
-  dateStyle: 'short',
-  timeStyle: 'short',
-  timeZone: 'America/Lima',
-}).format(new Date(ts));
-
-const totalMov = Math.max(1, data.kpis.totalMovements);
-const pct = (n) => Math.round((n / totalMov) * 100);
-
-const ACTION_LABELS = {
-  DESBLOQUEO_GLOBAL: 'Desbloqueo general',
-  DESBLOQUEO_CUENTA: 'Acceso habilitado',
-  CIERRE_SESIONES: 'Cierre de sesiones',
-  RESTRINGIR_CUENTA: 'Cuenta restringida',
-  SUSPENDER_CUENTA: 'Cuenta restringida',
-  REACTIVAR_CUENTA: 'Cuenta reactivada',
-};
+Astro.response.headers.set('Cache-Control','no-store');
+const user=Astro.locals.user??await currentUser(Astro);
+if(!user)return Astro.redirect('/login');
+if(user.role!=='admin')return Astro.redirect('/dashboard');
+const locale=getLocale(Astro);const t=createTranslator(locale);
+const data=await getAdminDashboardData(Astro.url.searchParams);const f=data.filters;
+const formatTs=(ts)=>new Intl.DateTimeFormat(locale==='qu'?'es-PE':'es-PE',{dateStyle:'short',timeStyle:'short',timeZone:'America/Lima'}).format(new Date(Number(ts)));
+const returnTo=Astro.url.pathname+Astro.url.search;
+const link=(changes={},anchor='')=>{const params=new URLSearchParams(Astro.url.search);params.delete('aviso');params.delete('error');for(const [k,v]of Object.entries(changes)){if(v===null||v==='')params.delete(k);else params.set(k,String(v));}return '/admin'+(params.size?'?'+params:'')+anchor;};
+const preserveUsers=[...Astro.url.searchParams].filter(([k])=>['historial','accion','desde','hasta','histPagina','lang'].includes(k));
+const preserveAudit=[...Astro.url.searchParams].filter(([k])=>['q','rol','estado','pagina','lang'].includes(k));
+const notice=Astro.url.searchParams.get('aviso')||Astro.url.searchParams.get('error');
+const noticeKey=notice&&messageAt(dictionaries.es,'admin.results.'+notice)?'results.'+notice:null;
+const totalMov=Math.max(1,Number(data.kpis.totalMovements));
+const smtpCheck=data.infra.mailCheck;
 ---
-<BaseLayout
-  title="Panel de Administración | Fluye"
-  description="Gestión de cuentas, seguridad y actividad general de Fluye"
-  hidePublicHeader
->
-  <div class="finance-shell admin-shell">
-    <header class="admin-topbar">
-      <div class="admin-brand-group">
-        <Brand />
-        <span class="account-badge">
-          <span class="account-badge-dot" aria-hidden="true"></span>
-          Cuenta de Administración
-        </span>
-      </div>
-      <div class="finance-controls">
-        <LanguageSelector />
-        <ContrastToggle />
-        <button type="button" class="finance-pill theme-toggle-pill" data-theme-toggle aria-pressed="false">
-          <span data-theme-icon>🌙</span> <span data-theme-label>Oscuro</span>
-        </button>
-        <a class="finance-pill" href="/configuracion">⚙️ Mi cuenta</a>
-        <form method="post" action="/api/auth/logout">
-          <button type="submit" class="finance-pill admin-logout-btn">Cerrar sesión</button>
-        </form>
-      </div>
-    </header>
-
-    <div class="admin-title-block">
-      <h1>Panel de Administración</h1>
-      <p>Supervisa el estado de la plataforma, las cuentas registradas y la seguridad de acceso.</p>
-    </div>
-
-    <aside class="admin-privacy-banner" role="note">
-      <div>
-        <strong>🛡️ Privacidad financiera garantizada</strong>
-        <span>Desde este panel administras cuentas, accesos y estado del sistema sin ver saldos ni movimientos privados de los usuarios.</span>
-      </div>
-      <form method="post" action="/api/admin">
-        <input type="hidden" name="action" value="unlock-all" />
-        <button type="submit" class="finance-pill">🔓 Habilitar accesos bloqueados ({data.kpis.totalLocks})</button>
-      </form>
-    </aside>
-
-    {aviso && <p class="admin-notice-ok" role="status">{aviso}</p>}
-    {errorMsg && <p class="finance-error" role="alert">{errorMsg}</p>}
-
-    <section class="admin-kpi-grid" aria-label="Indicadores generales">
-      <article class="finance-card admin-kpi-card">
-        <span>Usuarios registrados</span>
-        <strong>{data.kpis.totalUsers}</strong>
-        <small>{data.kpis.activeUsers} activos · {data.kpis.suspendedUsers} restringidos</small>
-      </article>
-      <article class="finance-card admin-kpi-card">
-        <span>Sesiones abiertas</span>
-        <strong>{data.kpis.activeSessions}</strong>
-        <small>{data.kpis.lockedAccounts} cuentas con bloqueo temporal</small>
-      </article>
-      <article class="finance-card admin-kpi-card">
-        <span>Registros en plataforma</span>
-        <strong>{data.kpis.totalMovements.toLocaleString('es-PE')}</strong>
-        <small>{data.kpis.personalMovements} Personales · {data.kpis.proMovements} Profesionales</small>
-      </article>
-      <article class="finance-card admin-kpi-card">
-        <span>Presupuestos configurados</span>
-        <strong>{data.kpis.totalBudgets}</strong>
-        <small>{data.kpis.quechuaUsers} en Quechua · {data.kpis.darkUsers} en modo oscuro</small>
-      </article>
-    </section>
-
-    <section class="admin-split-grid">
-      <article class="finance-card admin-panel">
-        <h2>📊 Formas de registro más usadas</h2>
-        <p class="admin-panel-sub">Resumen general de cómo los usuarios guardan sus gastos e ingresos.</p>
-        <div class="admin-bars">
-          <div class="admin-bar-row">
-            <div class="admin-bar-head"><span>⌨️ Registro manual</span><span>{data.kpis.channels.manual} ({pct(data.kpis.channels.manual)}%)</span></div>
-            <div class="admin-bar-track"><div class="admin-bar-fill" style={`width:${pct(data.kpis.channels.manual)}%`}></div></div>
-          </div>
-          <div class="admin-bar-row">
-            <div class="admin-bar-head"><span>🎙️ Dictado por voz</span><span>{data.kpis.channels.voice} ({pct(data.kpis.channels.voice)}%)</span></div>
-            <div class="admin-bar-track"><div class="admin-bar-fill" style={`width:${pct(data.kpis.channels.voice)}%`}></div></div>
-          </div>
-          <div class="admin-bar-row">
-            <div class="admin-bar-head"><span>📷 Escáner de recibos / Yape</span><span>{data.kpis.channels.ocr} ({pct(data.kpis.channels.ocr)}%)</span></div>
-            <div class="admin-bar-track"><div class="admin-bar-fill" style={`width:${pct(data.kpis.channels.ocr)}%`}></div></div>
-          </div>
-        </div>
-      </article>
-
-      <article class="finance-card admin-panel">
-        <h2>🔌 Estado de los servicios</h2>
-        <p class="admin-panel-sub">Verificación en tiempo real de las funciones principales.</p>
-        <div class="admin-infra-list">
-          <div class="admin-infra-item">
-            <span><strong>Almacenamiento de datos</strong><br/><small>Funcionando con normalidad</small></span>
-            <span class="admin-status-pill ok">● En línea</span>
-          </div>
-          <div class="admin-infra-item">
-            <span><strong>Envío de correos de recuperación</strong><br/><small>Servicio de correo para restablecer claves</small></span>
-            <span class:list={['admin-status-pill', data.infra.smtpReady ? 'ok' : 'warn']}>
-              {data.infra.smtpReady ? '● Activo' : '● Pendiente'}
-            </span>
-          </div>
-          <div class="admin-infra-item">
-            <span><strong>Inicio de sesión con Google</strong><br/><small>Acceso rápido con cuenta de Google</small></span>
-            <span class:list={['admin-status-pill', data.infra.googleReady ? 'ok' : 'warn']}>
-              {data.infra.googleReady ? '● Activo' : '● Pendiente'}
-            </span>
-          </div>
-        </div>
-      </article>
-    </section>
-
-    <section class="finance-card admin-panel" style="margin-bottom: 22px;">
-      <div class="admin-users-toolbar">
-        <div>
-          <h2>👥 Directorio de usuarios</h2>
-          <p class="admin-panel-sub" style="margin-bottom:0;">Busca una cuenta para habilitar su acceso, cerrar sesiones abiertas o restringir el ingreso.</p>
-        </div>
-        <input type="search" class="admin-search-input" placeholder="Buscar por nombre o correo…" data-admin-user-search />
-      </div>
-
-      <div class="table-scroll" tabindex="0">
-        <table class="history-table">
-          <thead>
-            <tr>
-              <th>Usuario</th>
-              <th>Tipo de cuenta</th>
-              <th>Estado</th>
-              <th>Sesiones</th>
-              <th>Registros</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.users.map((u) => (
-              <tr data-admin-user-row data-search={`${u.name} ${u.email} ${u.role} ${u.status}`.toLowerCase()}>
-                <td>
-                  <strong>{u.name}</strong><br />
-                  <small>{u.email} · {formatTs(u.createdAt)}</small>
-                </td>
-                <td>
-                  <span class:list={['admin-status-pill', u.role === 'admin' ? 'ok' : '']}>
-                    {u.role === 'admin' ? '🛡️ Administrador' : 'Usuario'}
-                  </span>
-                </td>
-                <td>
-                  {u.blockedSeconds > 0 ? (
-                    <span class="admin-status-pill warn">🔒 Bloqueado ({u.blockedSeconds}s)</span>
-                  ) : (
-                    <span class:list={['admin-status-pill', u.status === 'suspended' ? 'danger' : 'ok']}>
-                      {u.status === 'suspended' ? 'Restringido' : 'Activo'}
-                    </span>
-                  )}
-                </td>
-                <td>{u.activeSessions}</td>
-                <td>{u.movementCount}</td>
-                <td>
-                  <div class="admin-actions-cell">
-                    {u.blockedSeconds > 0 && (
-                      <form method="post" action="/api/admin">
-                        <input type="hidden" name="action" value="unlock" />
-                        <input type="hidden" name="userId" value={u.id} />
-                        <button type="submit" class="admin-mini-btn">🔓 Desbloquear</button>
-                      </form>
-                    )}
-                    {u.activeSessions > 0 && (
-                      <form method="post" action="/api/admin">
-                        <input type="hidden" name="action" value="revoke-sessions" />
-                        <input type="hidden" name="userId" value={u.id} />
-                        <button type="submit" class="admin-mini-btn">Cerrar sesiones</button>
-                      </form>
-                    )}
-                    {u.id !== user.id && u.role !== 'admin' && (
-                      <form method="post" action="/api/admin">
-                        <input type="hidden" name="action" value="toggle-status" />
-                        <input type="hidden" name="userId" value={u.id} />
-                        <button type="submit" class:list={['admin-mini-btn', u.status === 'active' ? 'danger' : '']}>
-                          {u.status === 'suspended' ? 'Reactivar' : 'Suspender'}
-                        </button>
-                      </form>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="finance-card admin-panel">
-      <h2>📜 Historial de acciones</h2>
-      <p class="admin-panel-sub">Últimos cambios de seguridad realizados desde el panel de administración.</p>
-      {data.auditLogs.length ? (
-        <ul class="admin-audit-list">
-          {data.auditLogs.map((log) => (
-            <li>
-              <span><strong>{ACTION_LABELS[log.action] || log.action}</strong> · {log.targetEmail} — <small>{log.detail}</small></span>
-              <small>{log.adminEmail} · {formatTs(log.createdAt)}</small>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p class="empty-copy">Aún no se han registrado acciones administrativas.</p>
-      )}
-    </section>
-
-    <script>
-      const search = document.querySelector('[data-admin-user-search]');
-      const rows = [...document.querySelectorAll('[data-admin-user-row]')];
-      if (search instanceof HTMLInputElement) {
-        search.addEventListener('input', () => {
-          const term = search.value.trim().toLowerCase();
-          for (const row of rows) {
-            const hay = row.getAttribute('data-search') || '';
-            row.hidden = Boolean(term) && !hay.includes(term);
-          }
-        });
-      }
-    </script>
-  </div>
+<BaseLayout title={t('admin.title')+' | Fluye'} hidePublicHeader>
+ <div class="finance-shell admin-shell">
+  <header class="admin-topbar">
+   <div class="admin-brand-group"><Brand /><T k="account" tag="span" class="account-badge" /></div>
+   <div class="finance-controls">
+    <LanguageSelector id="admin-language" /><ContrastToggle />
+    <button type="button" class="finance-pill" data-theme-toggle aria-pressed="false"><span data-theme-icon aria-hidden="true"></span><span data-theme-label data-i18n="layout.dark">{t('layout.dark')}</span></button>
+    <a class="finance-pill" href="/configuracion"><T k="profile" /></a>
+    <form method="post" action="/api/auth/logout"><button type="submit" class="finance-pill admin-logout-btn"><T k="logout" /></button></form>
+   </div>
+  </header>
+  <main id="main-content" tabindex="-1">
+   <div class="admin-title-block">
+    <div><T k="title" tag="h1" /><T k="subtitle" tag="p" /></div>
+    <a class="finance-pill" href={link()}><svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg><T k="refresh" /></a>
+   </div>
+   <T k="updated" params={{date:formatTs(data.checkedAt)}} tag="p" class="admin-timestamp" />
+   <aside class="admin-privacy-banner"><div><T k="privacy" tag="strong" /><T k="privacyNote" tag="p" /></div></aside>
+   {noticeKey&&<div class:list={['admin-result',Astro.url.searchParams.has('error')?'is-error':'is-success']} role={Astro.url.searchParams.has('error')?'alert':'status'}><T k={noticeKey} /></div>}
+   <section class="admin-kpi-grid" aria-label={t('admin.title')}>
+    <article class="finance-card admin-kpi-card"><T k="registered" /><strong>{data.kpis.totalUsers}</strong><small><T k="enabled" />: {data.kpis.enabledUsers} · <T k="suspended" />: {data.kpis.suspendedUsers}</small></article>
+    <article class="finance-card admin-kpi-card"><T k="sessions" /><strong>{data.kpis.activeSessions}</strong><T k="accountLocks" params={{count:data.kpis.lockedAccounts}} tag="small" /></article>
+    <article class="finance-card admin-kpi-card"><T k="movements" /><strong>{Number(data.kpis.totalMovements).toLocaleString('es-PE')}</strong><T k="methodsNote" tag="small" /></article>
+    <article class="finance-card admin-kpi-card"><T k="budgets" /><strong>{data.kpis.totalBudgets}</strong><T k="privacy" tag="small" /></article>
+   </section>
+   <section class="admin-split-grid">
+    <article class="finance-card admin-panel">
+     <T k="methods" tag="h2" /><T k="methodsNote" tag="p" class="admin-panel-sub" />
+     <div class="admin-bars">{Object.entries(data.kpis.channels).map(([method,count])=><div class="admin-bar-row"><div class="admin-bar-head"><T k={method} /><span>{count} · {Math.round(count/totalMov*100)} %</span></div><meter min="0" max={totalMov} value={count} aria-label={t('admin.'+method)}>{count}</meter></div>)}</div>
+    </article>
+    <article class="finance-card admin-panel">
+     <T k="services" tag="h2" /><T k="servicesNote" tag="p" class="admin-panel-sub" />
+     <div class="admin-infra-list">
+      <div class="admin-infra-item"><div><T k="database" tag="strong" /><T k="dbVerified" params={{ms:data.infra.dbLatencyMs}} tag="small" /></div><T k="verified" class="admin-status-pill ok" /></div>
+      <div class="admin-infra-item"><div><T k="smtp" tag="strong" /><T k="smtpNote" tag="small" />{smtpCheck&&<T k="checked" params={{date:formatTs(smtpCheck.checked_at)}} tag="small" />}</div><T k={!data.infra.mailConfigured?'missing':smtpCheck?.state==='ok'?'verified':smtpCheck?.state==='error'?'error':'configured'} class:list={['admin-status-pill',smtpCheck?.state==='ok'?'ok':'warn']} /></div>
+      <Action action="check-mail" returnTo={returnTo} disabled={!data.infra.mailConfigured} />
+      <div class="admin-infra-item"><div><T k="google" tag="strong" /><T k="googleNote" tag="small" /></div><T k={data.infra.googleConfigured?'configured':'missing'} class="admin-status-pill warn" /></div>
+     </div>
+    </article>
+   </section>
+   <section class="finance-card admin-panel admin-locks">
+    <div><T k="locks" tag="h2" /><T k="accountLocks" params={{count:data.kpis.lockedAccounts}} tag="p" /><T k="otherLocks" params={{count:data.kpis.otherLocks}} tag="p" /></div>
+    <Action action="unlock-all" returnTo={returnTo} disabled={!Number(data.kpis.totalLocks)} />
+   </section>
+   <section id="usuarios" class="finance-card admin-panel">
+    <T k="users" tag="h2" />
+    <form method="get" action="/admin#usuarios" class="admin-filter-form">
+     {preserveUsers.map(([name,value])=><input type="hidden" {name} {value} />)}
+     <label><T k="userSearch" /><input type="search" name="q" value={f.q} maxlength="100" /></label>
+     <label><T k="role" /><select name="rol"><option value="" selected={!f.role}>{t('admin.all')}</option><option value="user" selected={f.role==='user'}>{t('admin.user')}</option><option value="admin" selected={f.role==='admin'}>{t('admin.admin')}</option></select></label>
+     <label><T k="state" /><select name="estado"><option value="" selected={!f.state}>{t('admin.all')}</option>{['active','suspended','locked'].map(state=><option value={state} selected={f.state===state}>{t('admin.'+(state==='suspended'?'restricted':state))}</option>)}</select></label>
+     <div class="admin-filter-buttons"><button type="submit" class="finance-pill admin-primary"><T k="apply" /></button><a href={link({q:null,rol:null,estado:null,pagina:null},'#usuarios')}><T k="clear" /></a></div>
+    </form>
+    <div class="table-scroll"><table class="history-table admin-user-table">
+     <caption class="visually-hidden">{t('admin.users')}</caption>
+     <thead><tr>{['person','role','state','sessions','movements','actionsLabel'].map(k=><th scope="col"><T k={k} /></th>)}</tr></thead>
+     <tbody>{data.users.map(u=><tr>
+      <td data-label={t('admin.person')}><strong>{u.name}</strong><small>{u.email}</small><small>{formatTs(u.created_at)}</small></td>
+      <td data-label={t('admin.role')}><T k={u.role==='admin'?'admin':'user'} class="admin-status-pill" /></td>
+      <td data-label={t('admin.state')}><T k={u.status==='suspended'?'restricted':'active'} class:list={['admin-status-pill',u.status==='suspended'?'danger':'ok']} />{u.blockedSeconds>0&&<T k="blockedSeconds" params={{seconds:u.blockedSeconds}} class="admin-status-pill warn" />}</td>
+      <td data-label={t('admin.sessions')}>{u.activeSessions}</td><td data-label={t('admin.movements')}>{u.movementCount}</td>
+      <td data-label={t('admin.actionsLabel')}><div class="admin-actions-cell">
+       {u.blockedSeconds>0&&<Action action="unlock" target={u} returnTo={returnTo} />}
+       {u.activeSessions>0&&<Action action="revoke-sessions" target={u} returnTo={returnTo} />}
+       {u.id!==user.id&&u.role!=='admin'&&<Action action={u.status==='suspended'?'reactivate':'suspend'} target={u} returnTo={returnTo} />}
+      </div></td>
+     </tr>)}</tbody>
+    </table></div>
+    {!data.users.length&&<T k="noUsers" tag="p" class="admin-empty" />}
+    <nav class="admin-pagination" aria-label={t('admin.users')}><T k="range" params={{total:data.usersPage.total,page:data.usersPage.page,pages:data.usersPage.pages}} /><div>{data.usersPage.page>1&&<a class="finance-pill" href={link({pagina:data.usersPage.page-1},'#usuarios')}><T k="previous" /></a>}{data.usersPage.page < data.usersPage.pages&&<a class="finance-pill" href={link({pagina:data.usersPage.page+1},'#usuarios')}><T k="next" /></a>}</div></nav>
+   </section>
+   <section id="historial" class="finance-card admin-panel">
+    <T k="audit" tag="h2" />
+    <form method="get" action="/admin#historial" class="admin-filter-form admin-audit-filters">
+     {preserveAudit.map(([name,value])=><input type="hidden" {name} {value} />)}
+     <label><T k="auditSearch" /><input type="search" name="historial" value={f.auditQ} maxlength="100" /></label>
+     <label><T k="action" /><select name="accion"><option value="" selected={!f.action}>{t('admin.all')}</option>{AUDIT_ACTIONS.map(action=><option value={action} selected={action===f.action}>{t('admin.auditActions.'+action)}</option>)}</select></label>
+     <label><T k="from" /><input type="date" name="desde" value={f.from} /></label>
+     <label><T k="to" /><input type="date" name="hasta" value={f.to} /></label>
+     <div class="admin-filter-buttons"><button type="submit" class="finance-pill admin-primary"><T k="apply" /></button><a href={link({historial:null,accion:null,desde:null,hasta:null,histPagina:null},'#historial')}><T k="clear" /></a></div>
+    </form>
+    {f.invalidRange&&<T k="dateError" tag="p" role="alert" class="admin-result is-error" />}
+    <ul class="admin-audit-list">{data.auditLogs.map(log=><li><div><T k={'auditActions.'+log.action} tag="strong" /><span>{log.target_email}</span><T k="auditBy" params={{email:log.admin_email}} tag="small" /></div><time datetime={new Date(Number(log.created_at)).toISOString()}>{formatTs(log.created_at)}</time></li>)}</ul>
+    {!data.auditLogs.length&&<T k="noLogs" tag="p" class="admin-empty" />}
+    <nav class="admin-pagination" aria-label={t('admin.audit')}><T k="range" params={{total:data.auditPage.total,page:data.auditPage.page,pages:data.auditPage.pages}} /><div>{data.auditPage.page>1&&<a class="finance-pill" href={link({histPagina:data.auditPage.page-1},'#historial')}><T k="previous" /></a>}{data.auditPage.page < data.auditPage.pages&&<a class="finance-pill" href={link({histPagina:data.auditPage.page+1},'#historial')}><T k="next" /></a>}</div></nav>
+   </section>
+  </main>
+  <dialog class="admin-confirm-dialog" data-admin-confirm aria-labelledby="admin-confirm-title" aria-describedby="admin-confirm-description">
+   <div class="admin-dialog-content">
+    <svg class="admin-confirm-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3 3 7v6c0 5 9 8 9 8s9-3 9-8V7zM12 8v5m0 3h.01"/></svg>
+    <T k="confirmTitle" tag="h2" id="admin-confirm-title" />
+    <p id="admin-confirm-description" data-admin-confirm-description></p>
+    <p class="admin-confirm-target" data-admin-confirm-target></p>
+    <div class="admin-dialog-actions"><button type="button" class="finance-pill" data-admin-cancel autofocus><T k="cancel" /></button><button type="button" class="finance-pill admin-primary" data-admin-proceed><T k="confirm" /></button></div>
+   </div>
+  </dialog>
+ </div>
+ <script>import '../scripts/admin.js';</script>
 </BaseLayout>

@@ -231,15 +231,19 @@ for (const btn of document.querySelectorAll('[data-open-oauth]')) {
             );
           },
           callback: async (tokenResponse) => {
-            if (tokenResponse?.access_token) {
+            if (!tokenResponse?.access_token) {
+              showOauthError('Google no completó la autorización. Vuelve a intentarlo.');
+              return;
+            }
+            try {
               const body = new FormData();
               body.set('provider', 'google');
               body.set('access_token', tokenResponse.access_token);
-              const res = await fetch('/api/auth/oauth', { method: 'POST', body });
+              const res = await fetch('/api/auth/oauth', { method: 'POST', body, signal: AbortSignal.timeout(20000) });
               const data = await res.json();
               if (res.ok && data.next) window.location.assign(data.next);
               else showOauthError(data?.message || 'No pudimos completar el inicio de sesión con Google.');
-            }
+            } catch { showOauthError('No pudimos conectar con Fluye. Comprueba la conexión y reintenta.'); }
           },
         });
         tokenClient.requestAccessToken();
