@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { one, query, transaction } from './database.js';
 import { emailAttemptKey } from './auth.js';
-import { loadEnvironment } from './env.js';
+import { googleClientId } from './env.js';
 import { mailConfig, checkMailConfiguration } from './mail.js';
 import { validDate } from '../lib/finance.js';
 
@@ -68,7 +68,7 @@ export async function getAdminDashboardData(params = new URLSearchParams()) {
     users: users.map(u=>({...u,activeSessions:Number(u.active_sessions),movementCount:Number(u.movement_count),
       blockedSeconds:Math.max(0,Math.ceil((Number(u.blocked_until||0)-now)/1000))})),auditLogs,
     infra:{dbLatencyMs,mailConfigured:Boolean(config),mailCheck:check,mailProvider:config?.provider,
-      googleConfigured:/^\d+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(loadEnvironment().GOOGLE_CLIENT_ID||'')},
+      googleConfigured:/^\d+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(googleClientId())},
     kpis:{...userStats,activeSessions:sessions.total,totalLocks:locks.total,
       otherLocks:Math.max(0,Number(locks.total)-Number(userStats.lockedAccounts)),totalMovements:movements.total,totalBudgets:budgets.total,
       channels:{manual:Number(movements.manual),voice:Number(movements.voice),ocr:Number(movements.ocr),unknown:Number(movements.unknown)}} };

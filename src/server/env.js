@@ -1,9 +1,16 @@
 import { loadEnvFile } from 'node:process';
 
+export const DEFAULT_GOOGLE_CLIENT_ID = '653170645702-d2ou1q4mlh35t2ffe5o54v5pjq26onhc.apps.googleusercontent.com';
+
 export function loadEnvironment() {
   try { loadEnvFile(); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
   return process.env;
+}
+
+export function googleClientId() {
+  const configured = (loadEnvironment().GOOGLE_CLIENT_ID || '').trim();
+  return configured || DEFAULT_GOOGLE_CLIENT_ID;
 }
 
 export function publicOrigin() {

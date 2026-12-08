@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { one, query, transaction } from './database.js';
+import { publicOrigin } from './env.js';
 import { hashPassword, verifyPassword, DUMMY_PASSWORD_HASH } from './passwords.js';
 
 export const SESSION_COOKIE = 'fluye_auth';
@@ -12,10 +13,19 @@ export const validEmail = (email) => email.length <= 254 && /^[^\s@]+@[^\s@]+\.[
 export function json(data, status = 200, headers = {}) {
   return Response.json(data, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 }
+export function isSecureRequest(request, url) {
+  if (url?.protocol === 'https:') return true;
+  const proto = (request?.headers?.get('x-forwarded-proto') || '').split(',')[0].trim();
+  if (proto === 'https') return true;
+  if (request?.headers?.get('cf-visitor')?.includes('https')) return true;
+  return publicOrigin()?.protocol === 'https:';
+}
 export function sameOrigin(request, url) {
   const originHeader = request.headers.get('origin');
   if (!originHeader) return false;
   if (originHeader === url.origin) return true;
+  const configured = publicOrigin();
+  if (configured && originHeader === configured.origin) return true;
   try {
     const parsedOrigin = new URL(originHeader);
     const forwardedHost = (request.headers.get('x-forwarded-host') || request.headers.get('host') || '').split(',')[0].trim();
@@ -87,7 +97,7 @@ export async function authenticate(email, password) {
   return user;
 }
 
-export async function startSession({ cookies, url }, user, remember) {
+export async function startSession({ cookies, url, request }, user, remember) {
   const oldToken = cookies.get(SESSION_COOKIE)?.value;
   const token = randomBytes(32).toString('base64url');
   const duration = remember ? WEEK : HOUR;
@@ -105,17 +115,17 @@ export async function startSession({ cookies, url }, user, remember) {
   });
   if (!started) return false;
   cookies.set(SESSION_COOKIE, token, {
-    httpOnly: true, sameSite: 'lax', secure: url.protocol === 'https:', path: '/',
+    httpOnly: true, sameSite: 'lax', secure: isSecureRequest(request, url), path: '/',
     ...(remember ? { maxAge: WEEK / 1000 } : {}),
   });
   return true;
 }
 
-export async function currentUser({ cookies, url }) {
+export async function currentUser({ cookies, url, request }) {
   const token = cookies.get(SESSION_COOKIE)?.value;
   if (!token) return null;
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
-    clearCookie(cookies, url);
+    clearCookie(cookies, url, request);
     return null;
   }
   const now = Date.now();
@@ -123,7 +133,7 @@ export async function currentUser({ cookies, url }) {
   const row = await one(`SELECT u.id, u.name, u.email, u.role, u.status, s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id
     WHERE s.token_hash=? AND s.expires_at>?`, [hash, now]);
   if (!row || row.status === 'suspended') {
-    clearCookie(cookies, url);
+    clearCookie(cookies, url, request);
     return null;
   }
   if (row.expires_at - now < HOUR / 2) {
@@ -131,13 +141,13 @@ export async function currentUser({ cookies, url }) {
   }
   return { id: row.id, name: row.name, email: row.email, role: row.role || 'user' };
 }
-function clearCookie(cookies, url) {
-  cookies.delete(SESSION_COOKIE, { path: '/', httpOnly: true, sameSite: 'lax', secure: url.protocol === 'https:' });
+function clearCookie(cookies, url, request) {
+  cookies.delete(SESSION_COOKIE, { path: '/', httpOnly: true, sameSite: 'lax', secure: isSecureRequest(request, url) });
 }
-export async function endSession({ cookies, url }) {
+export async function endSession({ cookies, url, request }) {
   const token = cookies.get(SESSION_COOKIE)?.value;
   if (token) await query('DELETE FROM sessions WHERE token_hash=?', [sha256(token)]);
-  clearCookie(cookies, url);
+  clearCookie(cookies, url, request);
 }
 
 export async function resetPassword(userId, newPassword, resetHash) {

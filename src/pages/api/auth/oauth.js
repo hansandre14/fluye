@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 import { createUser, json, normalizeEmail, sameOrigin, startSession, validEmail } from '../../../server/auth.js';
 import { one, query } from '../../../server/database.js';
-import { loadEnvironment } from '../../../server/env.js';
+import { googleClientId } from '../../../server/env.js';
 
 export async function POST(context) {
   const { request, url } = context;
@@ -11,7 +11,7 @@ export async function POST(context) {
   try { data = await request.formData(); }
   catch { return json({ message: 'No pudimos leer los datos de Google.' }, 400); }
   if (data.get('provider') !== 'google') return json({ message: 'Proveedor no disponible.' }, 400);
-  const clientId = loadEnvironment().GOOGLE_CLIENT_ID;
+  const clientId = googleClientId();
   if (!clientId) return json({ message: 'El acceso con Google todavía no está configurado.' }, 503);
   let profile;
   try {
@@ -50,5 +50,5 @@ export async function POST(context) {
     return json({ message: 'Tu cuenta ha sido suspendida temporalmente. Contacta al administrador.' }, 403);
   }
   if (!user || !(await startSession(context, user, true))) return json({ message: 'No pudimos iniciar la sesión.' }, 500);
-  return json({ ok: true, next: '/dashboard' });
+  return json({ ok: true, next: user.role === 'admin' ? '/admin' : '/dashboard' });
 }
