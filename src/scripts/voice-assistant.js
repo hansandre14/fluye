@@ -1,3 +1,4 @@
+import {t,translateMessage} from '../i18n/client.js';
 import { resolveVoiceCommand } from '../lib/voiceCommands.js';
 import { microphoneLevel } from '../lib/audioLevel.js';
 const widget = document.querySelector('[data-voice-assistant]');
@@ -26,7 +27,7 @@ if (widget) {
     cancelAnimationFrame(visualFrame); visualFrame = null;
     for (const bar of visualBars) bar.style.height = '6px';
     if (liveLevel) liveLevel.value = 0;
-    if (volumeCaption) volumeCaption.textContent = 'Intensidad de tu voz';
+    if (volumeCaption) volumeCaption.textContent = t('ui.text_837265093215');
   }
   async function startVisual() {
     if (visualStream) return;
@@ -77,7 +78,7 @@ if (widget) {
     const previous = recognition;
     recognition = null; active = false; resetVisual();
     clearTimeout(timeout); clearTimeout(restart);
-    mic.setAttribute('aria-pressed', 'false'); mic.setAttribute('aria-label','Iniciar escucha'); if (micLabel) micLabel.textContent = 'Hablar ahora';
+    mic.setAttribute('aria-pressed', 'false'); mic.setAttribute('aria-label',t('ui.text_65540e6d2ebe')); if (micLabel) micLabel.textContent = t('ui.text_18137d38c5ee');
     if (previous) {
       previous.onresult = previous.onend = previous.onerror = previous.onstart = null;
       try { previous.abort(); } catch {}
@@ -109,7 +110,7 @@ if (widget) {
       return;
     }
     stop(); navigating = true;
-    const names = { movements:'Movimientos', budgets:'Presupuestos', register:'Registrar', home:'Inicio', settings:'Configuración' };
+    const names = { movements:t('history.title'), budgets:t('layout.budgets'), register:t('layout.register'), home:t('layout.home'), settings:t('ui.text_bb507137e363') };
     say('Abriendo ' + names[command.key] + '\u2026');
     navigation = setTimeout(() => window.location.assign(command.href), 650);
   }
@@ -125,7 +126,7 @@ if (widget) {
     try {
       const instance = new Recognition(); recognition = instance; active = true;
       instance.lang = 'es-PE'; instance.continuous = true; instance.interimResults = true; instance.maxAlternatives = 1;
-      mic.setAttribute('aria-pressed', 'true'); mic.setAttribute('aria-label','Detener escucha'); if (micLabel) micLabel.textContent = 'Escuchando...';
+      mic.setAttribute('aria-pressed', 'true'); mic.setAttribute('aria-label',t('ui.text_b4e12fbee3d4')); if (micLabel) micLabel.textContent = 'Escuchando...';
       say('Activando micr\u00f3fono\u2026');
       instance.onstart = () => { if (recognition === instance) { say('Te escucho. Di ad\u00f3nde quieres ir.'); void startVisual(); } };
       instance.onresult = event => {

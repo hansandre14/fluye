@@ -62,12 +62,13 @@ export async function getAdminDashboardData(params = new URLSearchParams()) {
   const auditPage = pagination(count.total, params.get('histPagina'));
   const auditLogs = await query(`SELECT id,admin_email,action,target_email,detail,created_at FROM admin_audit_logs WHERE ${logWhere}
     ORDER BY created_at DESC,id DESC LIMIT ${PAGE_SIZE} OFFSET ${auditPage.offset}`,logArgs);
+  const mailQueue=await one("SELECT COALESCE(SUM(state IN ('pending','processing')),0) AS pending,COALESCE(SUM(state='accepted'),0) AS accepted,COALESCE(SUM(state='failed'),0) AS failed FROM mail_delivery_jobs");
   const config = mailConfig();
   const check = config ? await one('SELECT state,checked_at FROM admin_service_checks WHERE service=? AND config_hash=?',[config.provider,configHash(config)]) : null;
   return { filters,usersPage,auditPage,checkedAt:now,
     users: users.map(u=>({...u,activeSessions:Number(u.active_sessions),movementCount:Number(u.movement_count),
       blockedSeconds:Math.max(0,Math.ceil((Number(u.blocked_until||0)-now)/1000))})),auditLogs,
-    infra:{dbLatencyMs,mailConfigured:Boolean(config),mailCheck:check,mailProvider:config?.provider,
+    infra:{dbLatencyMs,mailQueue,mailConfigured:Boolean(config),mailCheck:check,mailProvider:config?.provider,
       googleConfigured:/^\d+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(googleClientId())},
     kpis:{...userStats,activeSessions:sessions.total,totalLocks:locks.total,
       otherLocks:Math.max(0,Number(locks.total)-Number(userStats.lockedAccounts)),totalMovements:movements.total,totalBudgets:budgets.total,

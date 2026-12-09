@@ -1,6 +1,7 @@
 ---
+import UiIcon from './UiIcon.astro';
 import { LANGUAGES, getLocale, createTranslator } from '../i18n/index.js';
-const { id = 'fluye-language' } = Astro.props;
+const { id = 'fluye-language', outlined = false } = Astro.props;
 const locale = getLocale(Astro);
 const t = createTranslator(locale);
 ---
@@ -13,7 +14,7 @@ const t = createTranslator(locale);
 
   <details class="lang-dropdown" data-lang-dropdown>
     <summary class="contrast-toggle lang-trigger" aria-label={t('language.label')} data-i18n-aria-label="language.label">
-      <span aria-hidden="true">🌐</span>
+      {outlined ? <UiIcon name="globe" size={20} /> : <span aria-hidden="true">🌐</span>}
       <span data-lang-current>{LANGUAGES[locale]}</span>
       <span class="lang-caret" aria-hidden="true">▾</span>
     </summary>

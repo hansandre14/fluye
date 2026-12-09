@@ -51,62 +51,19 @@ async function importLegacyAndBackup(pool, config) {
   }
 }
 
-export async function exportPortableBackup(pool, currentConfig) {
-  const cfg = currentConfig || databaseConfig();
-  if (cfg.database.endsWith('_pruebas') || loadEnvironment().NODE_ENV === 'production') return;
-  try {
-    const [users] = await pool.query('SELECT id, name, email, password_hash, role, status, created_at FROM users ORDER BY created_at ASC');
-    const [movements] = await pool.query('SELECT id, user_id, account, kind, amount, concept, category, date, note, created_at, deleted_at, capture_source FROM movements ORDER BY created_at ASC');
-    const [daily_limits] = await pool.query('SELECT user_id, account, amount FROM daily_limits ORDER BY user_id ASC, account ASC');
-
-    mkdirSync('data', { recursive: true });
-    mkdirSync('docs', { recursive: true });
-    writeFileSync(JSON_BACKUP_PATH, JSON.stringify({ updatedAt: new Date().toISOString(), users, movements, daily_limits }, null, 2), 'utf8');
-
-    const lines = [
-      '-- Respaldo automático portable de Fluye (Cuentas y Movimientos)',
-      '-- Compatible con tu PC (puerto 3307) y la PC de tu compañero (puerto 3306).',
-      'CREATE DATABASE IF NOT EXISTS fluye CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;',
-      'USE fluye;',
-      '',
-      schemaText.trim(),
-      '',
-    ];
-
-    if (users.length) {
-      lines.push('-- Cuentas de usuario registradas');
-      for (const u of users) {
-        lines.push(
-          `INSERT INTO users (id, name, email, password_hash, created_at) VALUES (${[u.id, u.name, u.email, u.password_hash, u.created_at].map(sqlValue).join(', ')}) ON DUPLICATE KEY UPDATE name=VALUES(name), password_hash=VALUES(password_hash);`,
-        );
-      }
-      lines.push('');
-    }
-
-    if (movements.length) {
-      lines.push('-- Movimientos registrados');
-      for (const m of movements) {
-        lines.push(
-          `INSERT INTO movements (id, user_id, account, kind, amount, concept, category, date, note, created_at, deleted_at, capture_source) VALUES (${[m.id, m.user_id, m.account, m.kind, m.amount, m.concept, m.category, m.date, m.note || '', m.created_at, m.deleted_at ?? null, m.capture_source || 'unknown'].map(sqlValue).join(', ')}) ON DUPLICATE KEY UPDATE account=VALUES(account), kind=VALUES(kind), amount=VALUES(amount), concept=VALUES(concept), category=VALUES(category), date=VALUES(date), note=VALUES(note), deleted_at=VALUES(deleted_at), capture_source=VALUES(capture_source);`,
-        );
-      }
-      lines.push('');
-    }
-
-    if (daily_limits.length) {
-      lines.push('-- Límites diarios por cuenta');
-      for (const l of daily_limits) {
-        lines.push(
-          `INSERT INTO daily_limits (user_id, account, amount) VALUES (${[l.user_id, l.account, l.amount].map(sqlValue).join(', ')}) ON DUPLICATE KEY UPDATE amount=VALUES(amount);`,
-        );
-      }
-      lines.push('');
-    }
-
-    lines.push('SELECT * FROM users;');
-    lines.push('SELECT * FROM movements;');
-    writeFileSync(SQL_BACKUP_PATH, lines.join('\n') + '\n', 'utf8');
-  } catch {}
+let backupTimer,backupRunning=false,backupAgain=false;
+export async function exportPortableBackup(pool,currentConfig){
+ const cfg=currentConfig||databaseConfig();
+ if(cfg.database.endsWith('_pruebas')||loadEnvironment().NODE_ENV==='production')return;
+ if(backupRunning){backupAgain=true;return;}
+ backupRunning=true;
+ try{const {writeFullBackup}=await import('./backup.js');await writeFullBackup(pool,{databaseName:cfg.database,current:true});}
+ catch(error){console.error('Fluye: private backup failed.',error.code||'BACKUP');}
+ finally{backupRunning=false;if(backupAgain){backupAgain=false;scheduleBackup(pool);}}
+}
+function scheduleBackup(pool){
+ const cfg=databaseConfig();if(cfg.database.endsWith('_pruebas')||loadEnvironment().NODE_ENV==='production')return;
+ clearTimeout(backupTimer);backupTimer=setTimeout(()=>{void exportPortableBackup(pool,cfg);},3000);backupTimer.unref?.();
 }
 
 export function databaseConfig() {
@@ -137,7 +94,7 @@ export async function database() {
         await adminConn.query(`CREATE DATABASE IF NOT EXISTS \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci`);
         await adminConn.end();
       } catch {}
-      const pool = mysql.createPool({ ...config, connectionLimit: 6, queueLimit: 24 });
+      const pool = mysql.createPool({ ...config, connectionLimit: Math.min(20,Math.max(2,Number(loadEnvironment().FLUYE_MYSQL_POOL_SIZE)||10)), queueLimit: Math.min(512,Math.max(64,Number(loadEnvironment().FLUYE_MYSQL_QUEUE_LIMIT)||256)), waitForConnections:true });
       try {
         for (const statement of schema) await pool.query(statement);
         await pool.query("ALTER TABLE users ADD COLUMN role ENUM('user','admin') NOT NULL DEFAULT 'user'").catch((err) => {
@@ -149,6 +106,9 @@ export async function database() {
         await pool.query("ALTER TABLE movements ADD COLUMN capture_source ENUM('unknown','manual','voice','ocr') NOT NULL DEFAULT 'unknown'").catch((error) => {
           if (error.code !== 'ER_DUP_FIELDNAME') throw error;
         });
+        for (const [column,definition] of Object.entries({email_verified_at:'BIGINT NULL',verification_required:'TINYINT UNSIGNED NOT NULL DEFAULT 0',is_demo:'TINYINT UNSIGNED NOT NULL DEFAULT 0'})) {
+          await pool.query(`ALTER TABLE users ADD COLUMN ${column} ${definition}`).catch(error=>{if(error.code!=='ER_DUP_FIELDNAME')throw error;});
+        }
         await importLegacyAndBackup(pool, config);
         return pool;
       } catch (error) {
@@ -166,11 +126,7 @@ export async function database() {
 export async function query(sql, parameters = [], connection) {
   const db = await database();
   const [result] = await (connection ?? db).execute(sql, parameters);
-  if (/^\s*INSERT\s+INTO\s+users\b/i.test(sql)) {
-    exportPortableBackup(db).catch(() => {});
-  } else if (/^\s*(INSERT|UPDATE|DELETE)\s+/i.test(sql) && /\b(users|movements|daily_limits)\b/i.test(sql)) {
-    exportPortableBackup(db).catch(() => {});
-  }
+  if(!connection && /^\s*(INSERT|UPDATE|DELETE)\s+/i.test(sql))scheduleBackup(db);
   return result;
 }
 
@@ -178,7 +134,7 @@ export async function one(sql, parameters = [], connection) {
   return (await query(sql, parameters, connection))[0];
 }
 
-export async function transaction(work) {
+export async function transaction(work,{backup=true}={}) {
   const db = await database();
   const connection = await db.getConnection();
   try {
@@ -187,7 +143,7 @@ export async function transaction(work) {
         await connection.beginTransaction();
         const result = await work(connection);
         await connection.commit();
-        exportPortableBackup(db).catch(() => {});
+        if(backup)scheduleBackup(db);
         return result;
       } catch (error) {
         await connection.rollback().catch(() => {});

@@ -1,6 +1,8 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { one, query, transaction } from './database.js';
-import { publicOrigin } from './env.js';
+import { publicOrigin,loadEnvironment } from './env.js';
+import { productionDemoBlocked } from './account-security.js';
+import { validPassword } from '../lib/passwordPolicy.js';
 import { hashPassword, verifyPassword, DUMMY_PASSWORD_HASH } from './passwords.js';
 
 export const SESSION_COOKIE = 'fluye_auth';
@@ -26,30 +28,15 @@ export function sameOrigin(request, url) {
   if (originHeader === url.origin) return true;
   const configured = publicOrigin();
   if (configured && originHeader === configured.origin) return true;
-  try {
-    const parsedOrigin = new URL(originHeader);
-    const forwardedHost = (request.headers.get('x-forwarded-host') || request.headers.get('host') || '').split(',')[0].trim();
-    let forwardedProto = (request.headers.get('x-forwarded-proto') || '').split(',')[0].trim();
-    if (!forwardedProto) {
-      const cfVisitor = request.headers.get('cf-visitor');
-      if (cfVisitor && cfVisitor.includes('https')) forwardedProto = 'https';
-    }
-    if (!forwardedProto) {
-      forwardedProto = url.protocol.replace(':', '');
-    }
-    if (!forwardedHost) return false;
-    return parsedOrigin.host === forwardedHost && (parsedOrigin.protocol === `${forwardedProto}:` || parsedOrigin.protocol === 'https:');
-  } catch {
-    return false;
-  }
+  return false;
 }
 
-export async function createUser({ name, email, password }) {
+export async function createUser({ name, email, password, verifiedAt = null }) {
   const user = { id: randomUUID(), name, email };
   const hash = await hashPassword(password);
   try {
-    await query('INSERT INTO users (id, name, email, password_hash, created_at) VALUES (?, ?, ?, ?, ?)',
-      [user.id, name, email, hash, Date.now()]);
+    await query('INSERT INTO users (id, name, email, password_hash, created_at, email_verified_at, verification_required) VALUES (?, ?, ?, ?, ?, ?, 1)',
+      [user.id, name, email, hash, Date.now(), verifiedAt]);
     await query('DELETE FROM login_attempts WHERE attempt_key=?', [attemptKey('email', email)]);
     return user;
   } catch (error) {
@@ -84,15 +71,15 @@ async function recordFailure(connection, key, limit) {
 export async function failedLogin(email, address) {
   return transaction(async (connection) => {
     const failures = await recordFailure(connection, attemptKey('email', email), 3);
-    await recordFailure(connection, attemptKey('ip', address), 20);
+    await recordFailure(connection, attemptKey('ip', address), Math.min(200,Math.max(30,Number(loadEnvironment().FLUYE_LOGIN_IP_FAILURE_LIMIT)||100)));
     return Math.max(0, 3 - failures);
   });
 }
 
 export async function authenticate(email, password) {
-  const user = await one('SELECT id, name, email, password_hash, role, status FROM users WHERE email=?', [email]);
+  const user = await one('SELECT id, name, email, password_hash, role, status, email_verified_at, verification_required, is_demo FROM users WHERE email=?', [email]);
   const valid = await verifyPassword(password, user?.password_hash || DUMMY_PASSWORD_HASH);
-  if (!valid || !user) return null;
+  if (!valid || !user || productionDemoBlocked(user)) return null;
   if (user.status === 'suspended') return { ...user, suspended: true };
   return user;
 }
@@ -103,8 +90,8 @@ export async function startSession({ cookies, url, request }, user, remember) {
   const duration = remember ? WEEK : HOUR;
   const started = await transaction(async (connection) => {
     const now = Date.now();
-    const stored = await one('SELECT password_hash FROM users WHERE id=? FOR UPDATE', [user.id], connection);
-    if (!stored || stored.password_hash !== user.password_hash) return false;
+    const stored = await one('SELECT password_hash,status,email,is_demo FROM users WHERE id=? FOR UPDATE', [user.id], connection);
+    if (!stored || stored.status!=='active' || productionDemoBlocked(stored) || stored.password_hash !== user.password_hash) return false;
     await query('DELETE FROM sessions WHERE expires_at<=?', [now], connection);
     await query('DELETE FROM login_attempts WHERE blocked_until<=? AND window_started<=?', [now, now - 600000], connection);
     if (oldToken) await query('DELETE FROM sessions WHERE token_hash=?', [sha256(oldToken)], connection);
@@ -130,16 +117,16 @@ export async function currentUser({ cookies, url, request }) {
   }
   const now = Date.now();
   const hash = sha256(token);
-  const row = await one(`SELECT u.id, u.name, u.email, u.role, u.status, s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id
+  const row = await one(`SELECT u.id, u.name, u.email, u.role, u.status, u.email_verified_at, u.verification_required, u.is_demo, s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id
     WHERE s.token_hash=? AND s.expires_at>?`, [hash, now]);
-  if (!row || row.status === 'suspended') {
+  if (!row || row.status === 'suspended' || productionDemoBlocked(row)) {
     clearCookie(cookies, url, request);
     return null;
   }
   if (row.expires_at - now < HOUR / 2) {
     await query('UPDATE sessions SET expires_at=? WHERE token_hash=?', [now + HOUR, hash]);
   }
-  return { id: row.id, name: row.name, email: row.email, role: row.role || 'user' };
+  return { id: row.id, name: row.name, email: row.email, role: row.role || 'user', email_verified_at: row.email_verified_at, verification_required: row.verification_required, is_demo: row.is_demo, sessionExpiresAt: Number(row.expires_at) };
 }
 function clearCookie(cookies, url, request) {
   cookies.delete(SESSION_COOKIE, { path: '/', httpOnly: true, sameSite: 'lax', secure: isSecureRequest(request, url) });
@@ -151,7 +138,7 @@ export async function endSession({ cookies, url, request }) {
 }
 
 export async function resetPassword(userId, newPassword, resetHash) {
-  if (newPassword.length < 10 || newPassword.length > 128) throw new Error('La contraseña debe tener entre 10 y 128 caracteres.');
+  if (!validPassword(newPassword)) throw new Error('La contraseña debe tener entre 10 y 128 caracteres.');
   const hash = await hashPassword(newPassword);
   return transaction(async (connection) => {
     const user = await one('SELECT email FROM users WHERE id=? FOR UPDATE', [userId], connection);
@@ -161,9 +148,10 @@ export async function resetPassword(userId, newPassword, resetHash) {
         [userId, resetHash, Date.now()], connection);
       if (!result.affectedRows) return false;
     }
-    await query('UPDATE users SET password_hash=? WHERE id=?', [hash, userId], connection);
+    await query('UPDATE users SET password_hash=?, email_verified_at=?, verification_required=0 WHERE id=?', [hash, Date.now(), userId], connection);
     await query('DELETE FROM sessions WHERE user_id=?', [userId], connection);
     await query('DELETE FROM password_resets WHERE user_id=?', [userId], connection);
+    await query('DELETE FROM password_recovery_codes WHERE user_id=?', [userId], connection);
     await query('DELETE FROM login_attempts WHERE attempt_key=?', [attemptKey('email', user.email)], connection);
     return true;
   });

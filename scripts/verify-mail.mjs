@@ -27,14 +27,14 @@ test('El envio usa HTTPS, remitente configurado y admite texto y HTML',async t=>
   assert.deepEqual(await sendMail(config,{from:'attacker@example.invalid',to:'recipient@example.invalid',subject:'Resumen',text:'Texto',html:'<p>Texto</p>'}),{messageId:'test-message'});
   assert.equal(calls,1);
 });
-test('La recuperacion manda el enlace privado de 15 minutos por HTTPS',async t=>{
-  const config=configure(t);const token='a'.repeat(43);
+test('La recuperacion manda seis digitos y vencimiento de diez minutos sin enlaces',async t=>{
+  const config=configure(t);const code='012345';
   t.mock.method(globalThis,'fetch',async(_url,options)=>{
-    const body=JSON.parse(options.body);assert.match(body.textContent,new RegExp('https://fluye.example/restablecer#token='+token));
-    assert.match(body.textContent,/15 minutos/);assert.match(body.subject,/contraseña/);
+    const body=JSON.parse(options.body);assert.match(body.textContent,/012345/);assert.match(body.textContent,/10 minutos/);
+    assert.match(body.textContent,/5 intentos/);assert.doesNotMatch(body.textContent,/https?:|#token=/);
     return new Response(JSON.stringify({messageId:'recovery-test'}),{status:201});
   });
-  await sendRecoveryMail(config,'recipient@example.invalid',token);
+  await sendRecoveryMail(config,'recipient@example.invalid',code);
 });
 test('Errores del proveedor no revelan claves ni enlaces y no reenvian automaticamente',async t=>{
   const config=configure(t);let calls=0;

@@ -1,3 +1,4 @@
+import {translateLiteral} from './messages.js';
 import { createTranslator, dictionaries, isLocale, LOCALE_COOKIE } from './index.js';
 import { formatRegionalNow } from './format.js';
 
@@ -12,33 +13,7 @@ export function setText(element, key, params = {}) {
   element.textContent = t(key, params);
 }
 
-function flatten(object, prefix = '', result = {}) {
-  for (const [key, value] of Object.entries(object)) {
-    const path = prefix ? `${prefix}.${key}` : key;
-    if (typeof value === 'string') result[path] = value;
-    else flatten(value, path, result);
-  }
-  return result;
-}
-const spanish = flatten(dictionaries.es);
-const errorTemplates = Object.entries(spanish).filter(([key]) => /server|error|feedback/.test(key));
-
-export function translateMessage(message) {
-  if (!message) return '';
-  const exact = Object.entries(spanish).find(([, value]) => value === message);
-  if (exact) return t(exact[0]);
-  for (const [key, template] of errorTemplates) {
-    const names = [];
-    const pattern = template.split(/(\{\w+\})/).map((part) => {
-      if (/^\{\w+\}$/.test(part)) { names.push(part.slice(1, -1)); return '(.+?)'; }
-      return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    }).join('');
-    if (!names.length) continue;
-    const match = new RegExp(`^${pattern}$`).exec(message);
-    if (match) return t(key, Object.fromEntries(names.map((name, i) => [name, match[i + 1]])));
-  }
-  return message;
-}
+export function translateMessage(message){return translateLiteral(message,document.documentElement.dataset.locale||'es');}
 
 function paramsOf(element) {
   try {
@@ -76,6 +51,7 @@ export function translatePage() {
 export function setLocale(locale) {
   if (!isLocale(locale)) return;
   document.documentElement.dataset.locale = locale;
+  try{localStorage.setItem('fluye_locale',locale);}catch{}
   document.documentElement.lang = locale + '-PE';
   document.cookie = `${LOCALE_COOKIE}=${locale}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
   const url = new URL(location.href);
@@ -116,4 +92,18 @@ if (typeof document !== 'undefined') {
   };
   updateClock();
   setInterval(updateClock, 30000);
+}
+
+// Translate only designated UI feedback, never arbitrary user names, notes or concepts.
+if(typeof document!=='undefined'){
+ let scheduled=false;
+ const refreshFeedback=()=>{scheduled=false;for(const node of document.querySelectorAll('[role=status],[role=alert],[data-voice-btn-label],[data-assistant-mic-label]')){
+  if(node.children.length||node.hasAttribute('data-i18n')||!node.textContent?.trim())continue;
+  const previous=node.dataset.i18nServer,current=node.textContent;
+  const raw=previous&&(current===previous||current===translateMessage(previous))?previous:current;
+  const translated=translateMessage(raw);node.dataset.i18nServer=raw;if(translated!==current)node.textContent=translated;
+ }};
+ const schedule=()=>{if(!scheduled){scheduled=true;queueMicrotask(refreshFeedback);}};
+ new MutationObserver(schedule).observe(document.body,{childList:true,characterData:true,subtree:true});
+ document.addEventListener('fluye:languagechange',schedule);schedule();
 }

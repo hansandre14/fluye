@@ -76,7 +76,7 @@ let masterCompressor = null;
 function getAudioEngine() {
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   if (!AudioCtx) return null;
-  if (!sharedContext) {
+  if (!sharedContext || sharedContext.state === 'closed') {
     sharedContext = new AudioCtx();
     masterCompressor = sharedContext.createDynamicsCompressor();
     masterCompressor.threshold.setValueAtTime(-14, sharedContext.currentTime);
@@ -92,9 +92,9 @@ function getAudioEngine() {
 export function isSoundAllowed(forceWhenChecked = false) {
   if (typeof window === 'undefined') return false;
   if (forceWhenChecked) return true;
-  const muted = localStorage.getItem('fluye_mute_audio') === '1'
-    || document.documentElement.dataset.audioMuted === 'true';
-  return !muted;
+  if (document.documentElement.dataset.audioMuted === 'true') return false;
+  try { return localStorage.getItem('fluye_mute_audio') !== '1'; }
+  catch { return true; }
 }
 
 function scheduleSynthVoice(ctx, destination, sig, startTime) {
@@ -222,7 +222,9 @@ export function triggerSignature(type = 'cancelacion', options = {}) {
   }
 
   // 2. Canal Háptico (HTML5 Vibration API en el mismo ciclo)
-  if (enableHaptic && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+  let hapticAllowed = true;
+  try { hapticAllowed = localStorage.getItem('fluye_mute_haptic') !== '1'; } catch {}
+  if (enableHaptic && hapticAllowed && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
     try {
       navigator.vibrate(sig.vibratePattern);
     } catch {
@@ -231,4 +233,35 @@ export function triggerSignature(type = 'cancelacion', options = {}) {
   }
 
   return sig;
+}
+
+// Unlock the shared engine inside a user gesture, before asynchronous requests.
+export function unlockFeedbackAudio(){
+ if(!isSoundAllowed())return;
+ try{const engine=getAudioEngine();if(engine&&engine.ctx.state!=='running')void engine.ctx.resume().catch(()=>{});}catch{}
+}
+if(typeof document!=='undefined'){
+ document.addEventListener('pointerdown',unlockFeedbackAudio,{capture:true,passive:true});
+ document.addEventListener('keydown',unlockFeedbackAudio,{capture:true});
+ document.addEventListener('click',event=>{
+  if(event.target?.closest?.('[data-close-dialog],#setup-cancel,[data-offline-consent-cancel]'))triggerSignature('cancelacion');
+ });
+ let lastInvalidFeedback=0;
+ document.addEventListener('invalid',()=>{
+  if(Date.now()-lastInvalidFeedback<300)return;
+  lastInvalidFeedback=Date.now();triggerSignature('error');
+ },true);
+}
+export async function finishSignature(type,options={}){
+ const signature=triggerSignature(type,options);
+ // Preserve the short earcon before a full document navigation.
+ await new Promise(resolve=>setTimeout(resolve,signature.durationMs+60));
+ return signature;
+}
+export async function feedbackFetch(input,init={}){
+ const method=String(init.method||input?.method||'GET').toUpperCase();
+ if(method==='GET'||method==='HEAD')return fetch(input,init);
+ triggerSignature('progreso');
+ try{const response=await fetch(input,init);await finishSignature(response.ok?'exito':'error');return response;}
+ catch(error){triggerSignature('error');throw error;}
 }

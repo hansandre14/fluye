@@ -1,3 +1,4 @@
+import {triggerSignature} from '../lib/feedback/audioFeedback.js';
 const form = document.querySelector('[data-export-form]');
 if (form instanceof HTMLFormElement) {
   const from = form.elements.namedItem('desde'), to = form.elements.namedItem('hasta');
@@ -37,12 +38,12 @@ if (form instanceof HTMLFormElement) {
   form.addEventListener('submit',async(event)=>{
     event.preventDefault();
     to.setCustomValidity(from.value>to.value?'Revisa las fechas.':'');if(!form.reportValidity())return;
-    const button=form.querySelector('[type="submit"]');button.disabled=true;error.hidden=true;
+    const button=form.querySelector('[type="submit"]');button.disabled=true;error.hidden=true;triggerSignature('progreso');
     try{
       const response=await fetch(form.action+'?'+new URLSearchParams(new FormData(form)),{signal:AbortSignal.timeout(20000),cache:'no-store'});
       if(!response.ok)throw Error('No se pudo descargar el archivo. Revisa tu sesión y la conexión.');
-      const blob=await response.blob();const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=`Fluye-${form.elements.namedItem('cuenta').value}-${from.value}-${to.value}.csv`;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
-    }catch(e){error.textContent=e.message;error.hidden=false;}finally{button.disabled=false;}
+      const blob=await response.blob();const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=`Fluye-${form.elements.namedItem('cuenta').value}-${from.value}-${to.value}.csv`;document.body.append(link);link.click();link.remove();triggerSignature('exito');setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch(e){triggerSignature('error');error.textContent=e.message;error.hidden=false;}finally{button.disabled=false;}
   });
   new MutationObserver(()=>{if(form.closest('dialog').open)void preview();}).observe(form.closest('dialog'),{attributes:true,attributeFilter:['open']});
 }

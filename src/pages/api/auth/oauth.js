@@ -1,7 +1,7 @@
-import { randomBytes } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 import { createUser, json, normalizeEmail, sameOrigin, startSession, validEmail } from '../../../server/auth.js';
-import { one, query } from '../../../server/database.js';
+import { signInGoogle } from '../../../server/google-auth.js';
+import { takeRequest } from '../../../server/request-limits.js';
 import { googleClientId } from '../../../server/env.js';
 
 export async function POST(context) {
@@ -13,6 +13,7 @@ export async function POST(context) {
   if (data.get('provider') !== 'google') return json({ message: 'Proveedor no disponible.' }, 400);
   const clientId = googleClientId();
   if (!clientId) return json({ message: 'El acceso con Google todavía no está configurado.' }, 503);
+  if(!await takeRequest('google-ip',context.clientAddress,60,600000))return json({message:'Demasiadas solicitudes. Espera unos minutos.'},429);
   let profile;
   try {
     const client = new OAuth2Client(clientId);
@@ -35,20 +36,5 @@ export async function POST(context) {
   } catch {
     return json({ message: 'No pudimos verificar tu cuenta de Google. Vuelve a intentarlo.' }, 401);
   }
-  const email = normalizeEmail(profile.email);
-  const name = String(profile.name || profile.given_name || email.split('@')[0]).trim().replace(/\s+/g, ' ').slice(0, 80);
-  let user = await one('SELECT id, name, email, password_hash, role, status FROM users WHERE email=?', [email]);
-  if (!user) {
-    const created = await createUser({ name: name.length >= 2 ? name : 'Usuario', email, password: randomBytes(32).toString('base64url') });
-    if (created) {
-      await query('INSERT IGNORE INTO daily_limits (user_id, account, amount) VALUES (?, ?, ?)', [created.id, 'personal', 15000]);
-      await query('INSERT IGNORE INTO daily_limits (user_id, account, amount) VALUES (?, ?, ?)', [created.id, 'profesional', 35000]);
-    }
-    user = await one('SELECT id, name, email, password_hash, role, status FROM users WHERE email=?', [email]);
-  }
-  if (user?.status === 'suspended') {
-    return json({ message: 'Tu cuenta ha sido suspendida temporalmente. Contacta al administrador.' }, 403);
-  }
-  if (!user || !(await startSession(context, user, true))) return json({ message: 'No pudimos iniciar la sesión.' }, 500);
-  return json({ ok: true, next: user.role === 'admin' ? '/admin' : '/dashboard' });
+  return signInGoogle(context,profile,{link:data.get('link')==='1'});
 }

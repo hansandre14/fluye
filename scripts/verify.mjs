@@ -31,6 +31,7 @@ const { port } = reservation.address();
 await new Promise((resolve) => reservation.close(resolve));
 const origin = `http://127.0.0.1:${port}`;
 const inbox = [];
+const mailRecords = [];
 const adminFixtures = [];
 const smtp = new SMTPServer({
   authOptional: true,
@@ -42,7 +43,8 @@ const smtp = new SMTPServer({
     stream.on('end', () => {
       const message = Buffer.concat(chunks).toString('utf8');
       const body = message.slice(message.indexOf('\r\n\r\n') + 4);
-      inbox.push(Buffer.from(body, 'base64').toString('utf8'));
+      const decoded=Buffer.from(body, 'base64').toString('utf8');
+      if(!decoded.startsWith('Tu código de verificación'))inbox.push(decoded);mailRecords.push({to:_session.envelope.rcptTo.map(recipient=>recipient.address),text:decoded});
       callback();
     });
   },
@@ -78,10 +80,11 @@ async function start() {
   throw new Error(`El servidor no arrancó: ${output}`);
 }
 async function stop() {
-  if (server && server.exitCode === null) {
+  if (server && server.exitCode === null && server.signalCode === null) {
     const exited = new Promise((resolve) => server.once('exit', resolve));
     server.kill(); await exited;
   }
+  server=undefined;
 }
 const get = (path, cookie = '') => fetch(`${origin}${path}`, { headers: { cookie }, redirect: 'manual', signal: AbortSignal.timeout(5000) });
 const post = (path, body, cookie = '', requestOrigin = origin) => fetch(`${origin}${path}`, {
@@ -113,9 +116,10 @@ try {
   assert.equal((await post('/api/auth/setup', { ...account, password: 'corta', confirm: 'corta' })).status, 400);
   assert.equal((await post('/api/auth/setup', { ...account, confirm: 'no-coincide' })).status, 400);
   const initial = await Promise.all([post('/api/auth/setup', account), post('/api/auth/setup', account)]);
-  assert.deepEqual(initial.map((response) => response.status).sort(), [201, 409]);
-  assert.equal((await post('/api/auth/setup', { ...account, email: email.toUpperCase() })).status, 409);
+  assert.deepEqual(initial.map((response) => response.status).sort(), [201, 201]);
+  assert.equal((await post('/api/auth/setup', { ...account, email: email.toUpperCase() })).status, 201);
   assert.equal((await post('/api/auth/setup', { ...account, email: 'otra@fluye.local' })).status, 201);
+  await query('UPDATE users SET email_verified_at=?,verification_required=0 WHERE email IN (?,?)',[Date.now(),email,'otra@fluye.local']);
   const saved = await one('SELECT * FROM users WHERE email=?', [email]);
   assert.notEqual(saved.password_hash, password);
   assert.match(saved.password_hash, /^scrypt\$/);
@@ -253,54 +257,90 @@ try {
   assert.equal((await login('Fluye2026!')).status, 401, 'La contraseña fija de demostración anterior ya no debe servir.');
   const prior = cookieOf(await login());
   const newPassword = randomBytes(24).toString('base64url');
-  assert.match(await (await get('/recuperar')).text(), /Enviar enlace/);
-  const resetPage = await get('/restablecer');
-  assert.equal(resetPage.headers.get('referrer-policy'), 'no-referrer');
-  assert.match(await resetPage.text(), /Guardar contraseña/);
-  const requestRecovery = (address) => post('/api/auth/recuperar', { email: address });
-  const actual = await requestRecovery(email);
-  const unknown = await requestRecovery('desconocido@fluye.local');
-  assert.equal(actual.status, 202);
-  assert.equal(unknown.status, 202);
-  const recoveryResponse = await actual.json();
-  assert.deepEqual(recoveryResponse, await unknown.json());
-  assert.deepEqual(Object.keys(recoveryResponse), ['message'], 'Nunca revelar tokens ni enlaces en la respuesta publica.');
-  assert.equal((await post('/api/auth/oauth', { provider: 'google', name: 'Suplantacion', email })).status, 401);
-  const forged = 'e30.' + Buffer.from(JSON.stringify({ email, email_verified: true, sub: 'forged' })).toString('base64url') + '.forged';
-  assert.equal((await post('/api/auth/oauth', { provider: 'google', credential: forged })).status, 401);
-  assert.equal((await post('/api/auth/oauth', { provider: 'facebook', name: 'Suplantacion', email })).status, 400);
-  assert.equal((await requestRecovery(email)).status, 202);
-  async function emailToken(index) {
-    for (let i = 0; i < 80 && !inbox[index]; i++) await delay(50);
-    const token = inbox[index]?.match(/\/restablecer#token=([A-Za-z0-9_-]{43})/)?.[1];
-    assert.ok(token, 'Debe llegar un enlace de recuperación al servidor SMTP.');
-    return token;
+  const recoveryPage=await get('/recuperar');
+  assert.equal(recoveryPage.headers.get('referrer-policy'),'no-referrer');
+  assert.match(await recoveryPage.text(),/Enviar código/);
+  assert.equal((await get('/restablecer')).status,302);
+  const challengeCookie = response => response.headers.getSetCookie().find(value=>value.startsWith('fluye_recovery_challenge='))?.split(';')[0]||'';
+  const grantCookie = response => response.headers.getSetCookie().find(value=>value.startsWith('fluye_recovery_grant='))?.split(';')[0]||'';
+  const requestRecovery = address => post('/api/auth/recuperar',{email:address});
+  const verifyCode = (address,code,cookie) => post('/api/auth/verificar-codigo',{email:address,code},cookie);
+  const reset = (cookie,address=email,secret=newPassword) => post('/api/auth/restablecer',{email:address,password:secret,confirm:secret},cookie);
+  const clearRecoveryLimits = () => query('UPDATE request_limits SET expires_at=?',[Date.now()-1]);
+  async function emailCode(index){
+    for(let i=0;i<100&&!inbox[index];i++)await delay(50);
+    const code=inbox[index]?.match(/es: (\d{6})/)?.[1];
+    assert.ok(code,'Debe llegar el codigo de seis digitos al SMTP de prueba.');
+    assert.doesNotMatch(inbox[index],/https?:|#token=/);return code;
   }
-  const expired = await emailToken(0);
-  assert.equal(inbox.length, 1, 'El correo desconocido y el reintento inmediato no deben producir correo.');
-  const storedReset = await one('SELECT token_hash FROM password_resets WHERE user_id=?', [saved.id]);
-  assert.notEqual(storedReset.token_hash, expired);
-  await query('UPDATE password_resets SET expires_at=? WHERE user_id=?', [Date.now() - 1, saved.id]);
-  const reset = (token) => post('/api/auth/restablecer', { token, password: newPassword, confirm: newPassword });
-  assert.equal((await reset(expired)).status, 400);
-  assert.equal((await get('/dashboard', prior)).status, 200);
-  await query('UPDATE request_limits SET expires_at=?', [Date.now() - 1]);
-  assert.equal((await requestRecovery(email)).status, 202);
-  const token = await emailToken(1);
-  const redemption = await Promise.all([reset(token), reset(token)]);
-  assert.deepEqual(redemption.map((response) => response.status).sort(), [200, 400]);
-  assert.equal((await get('/dashboard', prior)).status, 302);
-  assert.equal((await login()).status, 401);
-  const resetSession = await login(newPassword);
-  assert.equal(resetSession.status, 200);
-  assert.match(await (await get('/movimientos?pagina=2', cookieOf(resetSession))).text(), /Nómina de prueba/);
+  // Simula un servidor ya iniciado antes de instalar el nuevo esquema. Solo la base QA.
+  await query('DROP TABLE password_recovery_codes');
+  const actual=await requestRecovery(email);const firstChallenge=challengeCookie(actual);
+  const unknown=await requestRecovery('desconocido@fluye.local');
+  assert.equal(actual.status,202);assert.equal(unknown.status,202);
+  assert.deepEqual(await actual.clone().json(),await unknown.json());
+  assert.deepEqual(Object.keys(await actual.json()),['message'],'No se devuelven codigos ni permisos en JSON.');
+  const setCookie=actual.headers.getSetCookie().find(value=>value.startsWith('fluye_recovery_challenge='));
+  assert.match(setCookie,/HttpOnly/i);assert.match(setCookie,/SameSite=Strict/i);
+  assert.equal((await post('/api/auth/oauth',{provider:'google',name:'Suplantacion',email})).status,401);
+  const forged='e30.'+Buffer.from(JSON.stringify({email,email_verified:true,sub:'forged'})).toString('base64url')+'.forged';
+  assert.equal((await post('/api/auth/oauth',{provider:'google',credential:forged})).status,401);
+  assert.equal((await post('/api/auth/oauth',{provider:'facebook',name:'Suplantacion',email})).status,400);
+  assert.equal((await requestRecovery(email)).status,429,'No se permite reenviar antes de un minuto.');
+  const expired=await emailCode(0);assert.equal(inbox.length,1);
+  assert.ok(await one('SELECT 1 AS ready FROM password_recovery_codes LIMIT 1'),'La solicitud crea la tabla faltante antes de aceptarse.');
+  const stored=await one('SELECT code_hash,challenge_hash FROM password_recovery_codes WHERE user_id=?',[saved.id]);
+  assert.notEqual(stored.code_hash,expired);assert.notEqual(stored.challenge_hash,firstChallenge.split('=')[1]);
+  assert.equal((await verifyCode('otra@fluye.local',expired,firstChallenge)).status,400);
+  assert.equal((await post('/api/auth/verificar-codigo',{email,code:expired},firstChallenge,'https://other.example')).status,403);
+  assert.equal((await reset(firstChallenge)).status,400,'No se puede saltar la verificacion.');
+  assert.equal((await post('/api/auth/restablecer',{token:'a'.repeat(43),password:newPassword,confirm:newPassword})).status,400,'Los enlaces anteriores no autorizan el cambio.');
+  await query('UPDATE password_recovery_codes SET expires_at=? WHERE user_id=?',[Date.now()-1,saved.id]);
+  assert.equal((await verifyCode(email,expired,firstChallenge)).status,400);
+  await clearRecoveryLimits();const second=await requestRecovery(email);const secondChallenge=challengeCookie(second);
+  const secondCode=await emailCode(1);
+  assert.equal((await verifyCode(email,expired,firstChallenge)).status,400,'Reenviar invalida el desafio anterior.');
+  const wrongCode=secondCode==='000000'?'111111':'000000';
+  for(let i=0;i<5;i++)assert.equal((await verifyCode(email,wrongCode,secondChallenge)).status,400);
+  assert.equal((await one('SELECT attempts FROM password_recovery_codes WHERE user_id=?',[saved.id])).attempts,5);
+  assert.equal((await verifyCode(email,secondCode,secondChallenge)).status,400,'Cinco fallos invalidan el codigo aunque luego sea correcto.');
+  await clearRecoveryLimits();const third=await requestRecovery(email);const thirdChallenge=challengeCookie(third);
+  const thirdCode=await emailCode(2);
+  const verifications=await Promise.all([verifyCode(email,thirdCode,thirdChallenge),verifyCode(email,thirdCode,thirdChallenge)]);
+  assert.deepEqual(verifications.map(response=>response.status).sort(),[200,400]);
+  const verified=verifications.find(response=>response.status===200);const thirdGrant=grantCookie(verified);
+  assert.deepEqual(await verified.json(),{ok:true});
+  assert.match(verified.headers.getSetCookie().find(value=>value.startsWith('fluye_recovery_grant=')),/HttpOnly/i);
+  assert.equal((await reset(thirdGrant,'otra@fluye.local')).status,400,'El permiso no sirve para otra cuenta.');
+  await query('UPDATE password_resets SET expires_at=? WHERE user_id=?',[Date.now()-1,saved.id]);
+  assert.equal((await reset(thirdGrant)).status,400,'El permiso de cambio tambien vence.');
+  await clearRecoveryLimits();const fourth=await requestRecovery(email);const fourthCode=await emailCode(3);
+  const fourthVerified=await verifyCode(email,fourthCode,challengeCookie(fourth));const finalGrant=grantCookie(fourthVerified);
+  assert.equal(fourthVerified.status,200);
+  const redemption=await Promise.all([reset(finalGrant),reset(finalGrant)]);
+  assert.deepEqual(redemption.map(response=>response.status).sort(),[200,400]);
+  assert.equal((await get('/dashboard',prior)).status,302);
+  assert.equal((await login()).status,401);
+  const resetSession=await login(newPassword);assert.equal(resetSession.status,200);
+  assert.equal((await one('SELECT role FROM users WHERE id=?',[saved.id])).role,'user');
+  assert.match(await (await get('/movimientos?pagina=2',cookieOf(resetSession))).text(),/Nómina de prueba/);
+  console.log('OK: codigo de seis digitos, cuenta y navegador vinculados, expiracion, cinco intentos, reenvio y uso unico concurrente.');
   const beforeSummary = inbox.length;
   assert.equal((await post('/api/seguridad', { action: 'send-summary' }, cookieOf(resetSession))).status, 200);
   assert.equal(inbox.length, beforeSummary + 1, 'El resumen debe llegar realmente al servidor SMTP de prueba.');
   const changedPassword = randomBytes(24).toString('base64url');
   const otherSession = cookieOf(await login(newPassword));
+  await clearRecoveryLimits();const pendingIndex=inbox.length;
+  const pendingRecovery=await requestRecovery(email);const pendingCode=await emailCode(pendingIndex);
+  const pendingVerification=await verifyCode(email,pendingCode,challengeCookie(pendingRecovery));
+  assert.equal(pendingVerification.status,200);
+  const pendingGrant=grantCookie(pendingVerification);
+
   assert.equal((await post('/api/seguridad', { action: 'change-password', currentPassword: newPassword, newPassword: changedPassword, confirmPassword: changedPassword }, cookieOf(resetSession))).status, 200);
   assert.equal((await get('/dashboard', otherSession)).status, 302, 'Cambiar contraseña revoca las otras sesiones.');
+  assert.equal((await reset(pendingGrant)).status,400,'Cambiar la contraseña desde el perfil revoca recuperaciones pendientes.');
+  const {verifySecurity}=await import('./verify-security.mjs');
+  await verifySecurity({origin,post,get,query,one,mailRecords,fixtures:adminFixtures,password});
   const ordinaryCookie = cookieOf(await login(changedPassword));
   assert.equal((await get('/admin', ordinaryCookie)).status, 302);
   const adminUser = await one('SELECT id,email FROM users WHERE email=?', ['otra@fluye.local']);
@@ -308,6 +348,10 @@ try {
   const adminLogin = await post('/api/auth/login', {email:adminUser.email,password});
   assert.equal(adminLogin.status,200);
   const adminCookie = cookieOf(adminLogin);
+  if(process.env.FLUYE_BROWSER_REDESIGN==='1') {
+    const {verifyRedesignBrowser}=await import('./verify-redesign-browser.mjs');
+    await verifyRedesignBrowser({origin,cookie:ordinaryCookie,adminCookie});
+  }
   const panel = await get('/admin',adminCookie);
   assert.equal(panel.status,200);
   const panelHtml = await panel.text();
@@ -357,9 +401,65 @@ try {
     const {verifyAdminBrowser}=await import('./verify-admin-browser.mjs');
     await verifyAdminBrowser({origin,cookie:adminCookie,fixtureEmail:'admin-fixture-0@example.invalid'});
   }
+  // Veinte cuentas independientes comparten la misma IP de presentacion.
+  await clearRecoveryLimits();
+  const loadUsers=[];
+  for(let i=0;i<20;i++){
+    const id=randomUUID(),address=`recovery-load-${i}@example.invalid`,role=i%5===0?'admin':'user',state=i===2?'suspended':'active';
+    adminFixtures.push(id);loadUsers.push({id,email:address,role,status:state});
+    await query('INSERT INTO users (id,name,email,password_hash,role,status,created_at) VALUES (?,?,?,?,?,?,?)',[id,'Recovery fixture '+i,address,saved.password_hash,role,state,Date.now()]);
+  }
+  const loadStart=mailRecords.length;
+  const requests=await Promise.all(loadUsers.map(user=>requestRecovery(user.email)));
+  assert.ok(requests.every(response=>response.status===202),'Veinte solicitudes desde una IP deben funcionar.');
+  for(let i=0;i<100&&mailRecords.length<loadStart+20;i++)await delay(50);
+  const loadMessages=mailRecords.slice(loadStart);
+  const checks=await Promise.all(loadUsers.map((user,i)=>{
+    const body=loadMessages.find(record=>record.to.includes(user.email));
+    const code=body?.text.match(/es: (\d{6})/)?.[1];assert.ok(code,'Correo independiente por cuenta.');
+    return verifyCode(user.email,code,challengeCookie(requests[i]));
+  }));
+  assert.ok(checks.every(response=>response.status===200));
+  assert.equal((await reset(grantCookie(checks[0]),loadUsers[1].email)).status,400);
+  for(const i of [0,1,2]){
+    const passwordForUser=randomBytes(24).toString('base64url');
+    assert.equal((await reset(grantCookie(checks[i]),loadUsers[i].email,passwordForUser)).status,200);
+    const accountState=await one('SELECT role,status FROM users WHERE id=?',[loadUsers[i].id]);
+    assert.equal(accountState.role,loadUsers[i].role);assert.equal(accountState.status,loadUsers[i].status);
+  }
+  // Solicitar un nuevo codigo revoca un permiso que ya estaba verificado.
+  await clearRecoveryLimits();
+  const resent=await requestRecovery(loadUsers[3].email);assert.equal(resent.status,202);
+  for(let i=0;i<100&&!mailRecords.slice(loadStart+20).some(record=>record.to.includes(loadUsers[3].email));i++)await delay(50);
+  assert.equal((await reset(grantCookie(checks[3]),loadUsers[3].email)).status,400);
+  console.log('OK: 20 recuperaciones independientes desde una IP; roles y suspensiones se conservan.');
+  if(process.env.FLUYE_BROWSER_RECOVERY==='1'){
+    const id=randomUUID(),address='recovery-browser@example.invalid';adminFixtures.push(id);
+    await query('INSERT INTO users (id,name,email,password_hash,created_at) VALUES (?,?,?,?,?)',[id,'Recovery browser fixture',address,saved.password_hash,Date.now()]);
+    const {verifyRecoveryBrowser}=await import('./verify-recovery-browser.mjs');
+    await verifyRecoveryBrowser({origin,email:address,password:randomBytes(24).toString('base64url'),readCode:async()=>{
+      for(let i=0;i<100;i++){const body=mailRecords.find(record=>record.to.includes(address));if(body)return body.text.match(/es: (\d{6})/)[1];await delay(50);}throw Error('No llego el codigo QA.');
+    }});
+  }
+  const {verifyExcel}=await import('./verify-excel.mjs');
+  await verifyExcel({post,get,cookie:cookieOf(await login(changedPassword))});
+  const {verifyConcurrency}=await import('./verify-concurrency.mjs');
+  await verifyConcurrency({origin,post,get,one,query,mailRecords,fixtures:adminFixtures,password});
+  if(process.env.FLUYE_BROWSER_OFFLINE==='1'){
+    const offlineEmail='offline-qa@example.invalid';await post('/api/auth/setup',{name:'Offline QA',email:offlineEmail,password,confirm:password});
+    const offlineUser=await one('SELECT id FROM users WHERE email=?',[offlineEmail]);adminFixtures.push(offlineUser.id);
+    await query('UPDATE users SET email_verified_at=?,verification_required=0 WHERE id=?',[Date.now(),offlineUser.id]);
+    const offlineCookie=cookieOf(await post('/api/auth/login',{email:offlineEmail,password}));
+    const {verifyOfflineBrowser}=await import('./verify-offline-browser.mjs');await verifyOfflineBrowser({origin,cookie:offlineCookie,userId:offlineUser.id,query});
+  }
+  await stop();
+  const {verifyMailJobs}=await import('./verify-mail-jobs.mjs');
+  await verifyMailJobs({query,one,userId:saved.id});
+  const {verifyBackup}=await import('./verify-backup.mjs');
+  await verifyBackup(await database(),databaseConfig());
   console.log('OK: permisos admin, confirmacion, acciones idempotentes, rollback de auditoria, filtros, paginacion, idioma y SMTP real sin envio.');
   console.log('OK: correo de resumen enviado y cambio de contraseña revoca otras sesiones.');
-  console.log('OK: registro en MySQL, acceso, correo SMTP recibido, token vencido, uso único concurrente y revocación de sesiones.');
+  console.log('OK: registro en MySQL, acceso, correo SMTP recibido, codigo vencido, uso único concurrente y revocación de sesiones.');
   console.log('OK: Dashboard, límite diario, privacidad, registro idempotente, cuentas separadas, aislamiento de usuario, filtros, paginación, CSV, edición, eliminación y deshacer.');
 } catch (error) {
   console.error(output); throw error;

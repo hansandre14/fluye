@@ -1,0 +1,15 @@
+---
+import {getLocale,createTranslator} from '../i18n/index.js';
+const t=createTranslator(getLocale(Astro));
+---
+<details class="sensory-preferences"><summary data-i18n="sensory.test">{t('sensory.test')}</summary><div class="sensory-actions"><button type="button" class="finance-pill" data-haptic-toggle aria-pressed="true" data-i18n="sensory.vibration">{t('sensory.vibration')}</button>{['progreso','exito','error','cancelacion'].map(kind=><button type="button" class="finance-pill" data-preview-feedback={kind} data-i18n={'signatures.'+kind+'Label'}>{t('signatures.'+kind+'Label')}</button>)}</div><p data-i18n="sensory.help">{t('sensory.help')}</p><p role="status" data-sensory-status></p></details>
+<script>
+import {triggerSignature} from '../lib/feedback/audioFeedback.js';
+import {t} from '../i18n/client.js';
+const supported=typeof navigator.vibrate==='function';
+function update(){let enabled=true;try{enabled=localStorage.getItem('fluye_mute_haptic')!=='1';}catch{}for(const button of document.querySelectorAll('[data-haptic-toggle]')){button.disabled=!supported;button.setAttribute('aria-pressed',String(enabled&&supported));}}
+for(const button of document.querySelectorAll('[data-haptic-toggle]'))button.addEventListener('click',()=>{const enabled=button.getAttribute('aria-pressed')!=='true';try{localStorage.setItem('fluye_mute_haptic',enabled?'0':'1');}catch{}update();const status=button.closest('details').querySelector('[data-sensory-status]');status.textContent=t(enabled?'sensory.on':'sensory.off');if(enabled)triggerSignature('progreso',{enableAudio:false});});
+for(const button of document.querySelectorAll('[data-preview-feedback]'))button.addEventListener('click',()=>{const kind=button.dataset.previewFeedback;triggerSignature(kind);button.closest('details').querySelector('[data-sensory-status]').textContent=t('signatures.'+kind+'Label')+(!supported?' · '+t('sensory.unsupported'):'');});
+window.addEventListener('storage',update);update();
+</script>
+<style>.sensory-preferences{width:100%;margin:12px 0}.sensory-preferences summary{cursor:pointer;font-weight:800;padding:10px 0}.sensory-actions{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.sensory-preferences p{font-size:14px;line-height:1.6;margin:8px 0}</style>

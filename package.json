@@ -7,7 +7,7 @@
     "node": ">=24.0.0"
   },
   "scripts": {
-    "dev": "astro dev --host 0.0.0.0",
+    "dev": "astro dev --host 127.0.0.1",
     "tunnel": "npx --yes cloudflared tunnel --url http://127.0.0.1:3001",
     "build": "astro build",
     "start": "node ./scripts/start.mjs",
@@ -16,18 +16,25 @@
     "verify:i18n": "node scripts/verify-i18n.mjs",
     "verify:pwa": "node --test scripts/verify-pwa.mjs",
     "verify:ocr": "node --test scripts/verify-ocr.mjs",
-    "verify:mail": "node --test scripts/verify-mail.mjs"
+    "verify:mail": "node --test scripts/verify-mail.mjs",
+    "backup": "node scripts/backup.mjs",
+    "restore:qa": "node scripts/restore-qa.mjs",
+    "prebuild": "node scripts/generate-offline-i18n.mjs",
+    "predev": "node scripts/generate-offline-i18n.mjs",
+    "verify:voice": "node --test scripts/verify-voice.mjs",
+    "verify:feedback": "node --test scripts/verify-feedback.mjs"
   },
   "dependencies": {
-    "@astrojs/node": "^10.0.0",
+    "@astrojs/node": "11.1.15",
     "@fontsource-variable/fredoka": "^5.3.0",
     "@fontsource-variable/nunito": "^5.3.0",
     "@tailwindcss/vite": "^4.1.0",
-    "astro": "^6.0.0",
+    "astro": "7.4.14",
     "google-auth-library": "^11.3.4",
     "mysql2": "^3.24.6",
     "nodemailer": "^10.4.0",
-    "tailwindcss": "^4.1.0"
+    "tailwindcss": "^4.1.0",
+    "write-excel-file": "4.1.1"
   },
   "devDependencies": {
     "smtp-server": "^3.21.3"

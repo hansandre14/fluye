@@ -1,3 +1,4 @@
+import {feedbackFetch} from '../lib/feedback/audioFeedback.js';
 import { t, setText, translateMessage } from '../i18n/client.js';
 
 const form = document.querySelector('#login-form');
@@ -53,7 +54,7 @@ if (form instanceof HTMLFormElement) {
     form.querySelectorAll('input,button').forEach((element) => { element.disabled = true; });
     spinner.hidden = false; setText(submitLabel, 'auth.signingIn');
     try {
-      const response = await fetch(form.action, { method: 'POST', body: data, signal: AbortSignal.timeout(10000) });
+      const response = await feedbackFetch(form.action, { method: 'POST', body: data, signal: AbortSignal.timeout(10000) });
       const result = await response.json();
       if (response.ok) { window.location.assign(result.next || '/dashboard'); return; }
       if (result.message) showServer(result.message); else showError('auth.failedLogin');

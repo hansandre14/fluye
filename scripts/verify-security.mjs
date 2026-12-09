@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import {randomUUID,createHash} from 'node:crypto';
+import {setTimeout as delay} from 'node:timers/promises';
+import {signInGoogle,validGoogleProfile} from '../src/server/google-auth.js';
+import {productionDemoBlocked} from '../src/server/account-security.js';
+export async function verifySecurity({origin,post,get,query,one,mailRecords,fixtures,password}){
+ const email='ownership-qa@example.invalid';
+ const signup=await post('/api/auth/setup',{name:'Ownership QA',email,password,confirm:password});assert.equal(signup.status,201);
+ const user=await one('SELECT * FROM users WHERE email=?',[email]);fixtures.push(user.id);assert.equal(user.email_verified_at,null);assert.equal(user.verification_required,1);
+ const signed=await post('/api/auth/login',{email,password});assert.equal(signed.status,200);assert.equal((await signed.json()).next,'/verificar-correo');
+ const auth=signed.headers.getSetCookie().find(v=>v.startsWith('fluye_auth=')).split(';')[0];
+ assert.equal((await get('/dashboard',auth)).status,302);
+ assert.equal((await post('/api/movimientos',{action:'crear'},auth)).status,403);
+ let secret=signup.headers.getSetCookie().find(v=>v.startsWith('fluye_email_challenge=')).split(';')[0];
+ let cookie=auth+'; '+secret;
+ for(let i=0;i<100&&!mailRecords.some(m=>m.to.includes(email));i++)await delay(50);
+ let actual=mailRecords.filter(m=>m.to.includes(email)).at(-1)?.text.match(/\b\d{6}\b/)?.[0];assert.ok(actual);
+ const wrong=actual==='000000'?'000001':'000000';
+ for(let i=0;i<5;i++)assert.equal((await post('/api/auth/verificar-correo',{action:'verify',code:wrong},cookie)).status,400);
+ assert.equal((await post('/api/auth/verificar-correo',{code:actual},cookie)).status,400,'Cinco intentos bloquean el código');
+ const fakeProfile={sub:'qa-google-'+randomUUID(),email,email_verified:true,name:'Ownership QA'};
+ const jar=new Map([['fluye_auth',auth.split('=')[1]]]);
+ const context={url:new URL(origin),request:new Request(origin,{headers:{origin}}),cookies:{get:name=>jar.has(name)?{value:jar.get(name)}:undefined,set:(name,value)=>jar.set(name,value),delete:name=>jar.delete(name)}};
+ assert.equal((await signInGoogle(context,fakeProfile,{link:true})).status,409,'Una cuenta sin verificar no se vincula a Google');
+ await query('DELETE FROM request_limits WHERE request_key=?',[createHash('sha256').update('verify-email-user:'+user.id).digest('hex')]);
+ const before=mailRecords.filter(m=>m.to.includes(email)).length;
+ const sent=await post('/api/auth/verificar-correo',{action:'send'},auth);assert.equal(sent.status,200);
+ secret=sent.headers.getSetCookie().find(v=>v.startsWith('fluye_email_challenge=')).split(';')[0];cookie=auth+'; '+secret;
+ for(let i=0;i<100&&mailRecords.filter(m=>m.to.includes(email)).length<=before;i++)await delay(50);
+ actual=mailRecords.filter(m=>m.to.includes(email)).at(-1).text.match(/\b\d{6}\b/)[0];
+ const checks=await Promise.all([post('/api/auth/verificar-correo',{code:actual},cookie),post('/api/auth/verificar-correo',{code:actual},cookie)]);assert.deepEqual(checks.map(r=>r.status).sort(),[200,400]);
+ assert.ok(Number((await one('SELECT email_verified_at FROM users WHERE id=?',[user.id])).email_verified_at)>0);
+ assert.equal((await get('/dashboard',auth)).status,200);
+ assert.equal((await signInGoogle(context,fakeProfile)).status,409,'Nunca se vincula solo por coincidencia de correo');
+ assert.equal((await signInGoogle(context,fakeProfile,{link:true})).status,200);
+ assert.equal((await one('SELECT user_id FROM google_identities WHERE subject=?',[fakeProfile.sub])).user_id,user.id);
+ assert.equal((await signInGoogle(context,{...fakeProfile,email:'changed-qa@example.invalid'})).status,200,'La identidad estable prevalece sobre cambios de correo');
+ assert.equal(validGoogleProfile({...fakeProfile,email_verified:false}),false);
+ assert.equal((await post('/api/seguridad',{action:'change-password',currentPassword:password,newPassword:'12345678',confirmPassword:'12345678'},'fluye_auth='+jar.get('fluye_auth'))).status,400);
+ const original=process.env.NODE_ENV;try{process.env.NODE_ENV='production';assert.equal(productionDemoBlocked({email:'test@example.invalid'}),true);assert.equal(productionDemoBlocked({email:'person@example.com',is_demo:1}),true);}finally{if(original===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=original;}
+ console.log('OK seguridad: correo no verificado, cinco intentos, uso único concurrente, Google explícito/identidad estable, contraseñas y bloqueo de demostración en producción.');
+}

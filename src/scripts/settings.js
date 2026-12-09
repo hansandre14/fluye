@@ -1,3 +1,5 @@
+import {feedbackFetch} from '../lib/feedback/audioFeedback.js';
+import {t,translateMessage} from '../i18n/client.js';
 const form = document.querySelector('[data-profile-form]');
 if (form instanceof HTMLFormElement) {
   const error = form.querySelector('[data-profile-error]');
@@ -11,7 +13,7 @@ if (form instanceof HTMLFormElement) {
   const setTheme = (theme) => document.dispatchEvent(new CustomEvent('fluye:settheme', { detail: { theme } }));
   const dirty = () => {
     if (status) {
-      status.textContent = '● Cambios sin guardar';
+      status.textContent = t('ui.text_4e21fe2645d3');
       status.dataset.dirty = 'true';
     }
   };
@@ -25,7 +27,7 @@ if (form instanceof HTMLFormElement) {
     if (!file) return;
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5000000) {
       if (error) {
-        error.textContent = 'Elige una foto PNG, JPEG o WebP de hasta 5 MB.';
+        error.textContent = t('ui.text_198b31814d78');
         error.hidden = false;
       }
       return;
@@ -40,17 +42,17 @@ if (form instanceof HTMLFormElement) {
       ctx.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 64, 64);
       image.close();
       const data = canvas.toDataURL('image/webp', 0.75);
-      if (data.length > 5500) throw Error('Prueba con una foto más sencilla.');
+      if (data.length > 5500) throw Error(t('ui.text_d7f5cac85fc5'));
       form.elements.photo.value = data;
       const img = document.createElement('img');
       img.src = data;
-      img.alt = 'Foto de perfil';
+      img.alt = t('ui.text_cceab8f39860');
       preview?.replaceChildren(img);
       if (error) error.hidden = true;
       dirty();
     } catch (e) {
       if (error) {
-        error.textContent = e.message || 'No se pudo leer la foto.';
+        error.textContent = e.message || t('ui.text_2264d12c234d');
         error.hidden = false;
       }
     }
@@ -68,20 +70,20 @@ if (form instanceof HTMLFormElement) {
     if (button) button.disabled = true;
     if (error) error.hidden = true;
     try {
-      const response = await fetch(form.action, {
+      const response = await feedbackFetch(form.action, {
         method: 'POST',
         headers: { Accept: 'application/json' },
         body: new URLSearchParams(new FormData(form)),
         signal: AbortSignal.timeout(15000),
       });
       const data = await response.json();
-      if (!response.ok) throw Error(data.message || 'No se pudo guardar.');
+      if (!response.ok) throw Error(data.message || t('ui.text_836c7b54cf4d'));
       try {
         localStorage.setItem('fluye_theme', data.theme);
       } catch {}
       document.documentElement.dataset.theme = data.theme;
       if (status) {
-        status.textContent = 'Cambios guardados';
+        status.textContent = t('ui.text_a184979c9c67');
         delete status.dataset.dirty;
       }
       const params = new URLSearchParams({ lang: data.locale });
@@ -90,7 +92,7 @@ if (form instanceof HTMLFormElement) {
       window.location.assign('/configuracion?' + params.toString());
     } catch (e) {
       if (error) {
-        error.textContent = e.message || 'Revisa la conexión e intenta de nuevo.';
+        error.textContent = e.message || t('ui.text_deebd89a5ef5');
         error.hidden = false;
       }
     } finally {
@@ -103,6 +105,7 @@ for (const tab of document.querySelectorAll('[data-settings-tab]')) {
   tab.addEventListener('click', () => {
     for (const other of document.querySelectorAll('[data-settings-tab]')) {
       other.setAttribute('aria-pressed', String(other === tab));
+      other.setAttribute('aria-selected',String(other===tab));other.tabIndex=other===tab?0:-1;
     }
     for (const section of document.querySelectorAll('[data-settings-section]')) {
       section.hidden = section.dataset.settingsSection !== tab.dataset.settingsTab;
@@ -123,22 +126,22 @@ if (secForm instanceof HTMLFormElement) {
     if (secError) secError.hidden = true;
     if (secStatus) secStatus.hidden = true;
     try {
-      const response = await fetch('/api/seguridad', {
+      const response = await feedbackFetch('/api/seguridad', {
         method: 'POST',
         headers: { Accept: 'application/json' },
         body: new URLSearchParams(new FormData(secForm)),
         signal: AbortSignal.timeout(15000),
       });
       const data = await response.json();
-      if (!response.ok) throw Error(data.message || 'No se pudo actualizar la contraseña.');
+      if (!response.ok) throw Error(data.message || t('ui.text_b86a563d3fa4'));
       secForm.reset();
       if (secStatus) {
-        secStatus.textContent = data.message || 'Contraseña actualizada.';
+        secStatus.textContent = data.message || t('ui.text_4c89c2f1231d');
         secStatus.hidden = false;
       }
     } catch (e) {
       if (secError) {
-        secError.textContent = e.message || 'Error al actualizar contraseña.';
+        secError.textContent = e.message || t('ui.text_cfee1ff2c1e8');
         secError.hidden = false;
       }
     } finally {
@@ -153,21 +156,21 @@ if (secForm instanceof HTMLFormElement) {
     if (secStatus) secStatus.hidden = true;
     try {
       const body = new URLSearchParams({ action: 'close-other-sessions' });
-      const response = await fetch('/api/seguridad', {
+      const response = await feedbackFetch('/api/seguridad', {
         method: 'POST',
         headers: { Accept: 'application/json' },
         body,
         signal: AbortSignal.timeout(15000),
       });
       const data = await response.json();
-      if (!response.ok) throw Error(data.message || 'No se pudieron cerrar las otras sesiones.');
+      if (!response.ok) throw Error(data.message || t('ui.text_983844b16096'));
       if (secStatus) {
         secStatus.textContent = data.message;
         secStatus.hidden = false;
       }
     } catch (e) {
       if (secError) {
-        secError.textContent = e.message || 'Error al cerrar sesiones.';
+        secError.textContent = e.message || t('ui.text_507aef8a151d');
         secError.hidden = false;
       }
     } finally {
@@ -185,21 +188,21 @@ if (sendSummaryBtn instanceof HTMLButtonElement) {
     if (sumStatus) sumStatus.hidden = true;
     if (sumError) sumError.hidden = true;
     try {
-      const response = await fetch('/api/seguridad', {
+      const response = await feedbackFetch('/api/seguridad', {
         method: 'POST',
         headers: { Accept: 'application/json' },
         body: new URLSearchParams({ action: 'send-summary' }),
         signal: AbortSignal.timeout(15000),
       });
       const data = await response.json();
-      if (!response.ok) throw Error(data.message || 'No se pudo enviar el resumen.');
+      if (!response.ok) throw Error(data.message || t('ui.text_2a2ebe7a9b70'));
       if (sumStatus) {
         sumStatus.textContent = data.message;
         sumStatus.hidden = false;
       }
     } catch (e) {
       if (sumError) {
-        sumError.textContent = e.message || 'Error al enviar resumen.';
+        sumError.textContent = e.message || t('ui.text_3c3f91cc4f7a');
         sumError.hidden = false;
       }
     } finally {
@@ -216,7 +219,7 @@ if (privacyToggleBtn instanceof HTMLButtonElement && currencyPreview) {
     privacyToggleBtn.disabled = true;
     try {
       const cuenta = new URLSearchParams(location.search).get('cuenta') || 'personal';
-      const response = await fetch('/api/preferencias', {
+      const response = await feedbackFetch('/api/preferencias', {
         method: 'POST',
         headers: { Accept: 'application/json' },
         body: new URLSearchParams({
@@ -229,7 +232,7 @@ if (privacyToggleBtn instanceof HTMLButtonElement && currencyPreview) {
       });
       if (response.ok) {
         privacyToggleBtn.dataset.hidden = nextHidden ? '1' : '0';
-        privacyToggleBtn.textContent = nextHidden ? '👁️ Mostrar montos en pantalla' : '🙈 Ocultar montos en pantalla';
+        privacyToggleBtn.textContent = nextHidden ? t('ui.text_c0f7c6c04899') : t('ui.text_fd02e8cf1907');
         currencyPreview.textContent = nextHidden ? 'S/ •••••' : 'S/ 1,250.00';
       }
     } finally {
@@ -237,3 +240,6 @@ if (privacyToggleBtn instanceof HTMLButtonElement && currencyPreview) {
     }
   });
 }
+
+const tabButtons=[...document.querySelectorAll('[data-settings-tab]')];
+for(const tab of tabButtons)tab.addEventListener('keydown',event=>{let index=tabButtons.indexOf(tab);if(['ArrowRight','ArrowDown'].includes(event.key))index=(index+1)%tabButtons.length;else if(['ArrowLeft','ArrowUp'].includes(event.key))index=(index-1+tabButtons.length)%tabButtons.length;else if(event.key==='Home')index=0;else if(event.key==='End')index=tabButtons.length-1;else return;event.preventDefault();tabButtons[index].click();tabButtons[index].focus();});

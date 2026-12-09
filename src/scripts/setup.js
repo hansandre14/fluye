@@ -1,3 +1,4 @@
+import {feedbackFetch} from '../lib/feedback/audioFeedback.js';
 import { t, setText, translateMessage } from '../i18n/client.js';
 
 const dialog = /** @type {HTMLDialogElement|null} */ (document.querySelector('#setup-dialog'));
@@ -49,10 +50,10 @@ if (dialog) {
     const val = nameInput.value.trim();
     if (!val && !force) return setFieldState(nameInput, 'setup-name-feedback', 'setup-name-check');
     if (val.length < 2) {
-      return setFieldState(nameInput, 'setup-name-feedback', 'setup-name-check', 'Escribe tu nombre (mínimo 2 caracteres).');
+      return setFieldState(nameInput, 'setup-name-feedback', 'setup-name-check', t('ui.text_e74368224f4a'));
     }
     if (!/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' -]{2,80}$/.test(val)) {
-      return setFieldState(nameInput, 'setup-name-feedback', 'setup-name-check', 'Usa solo letras y espacios para tu nombre.');
+      return setFieldState(nameInput, 'setup-name-feedback', 'setup-name-check', t('ui.text_ccf5c6416575'));
     }
     return setFieldState(nameInput, 'setup-name-feedback', 'setup-name-check', '');
   }
@@ -78,11 +79,11 @@ if (dialog) {
     const ruleLen = dialog.querySelector('[data-rule="length"]');
     const ruleAlnum = dialog.querySelector('[data-rule="alnum"]');
     if (ruleLen) {
-      ruleLen.textContent = `${lenOk ? '✓' : '○'} Al menos 10 caracteres (${val.length}/10)`;
+      ruleLen.textContent = t('ui.feedbackPasswordLength',{state:lenOk?'✓':'○',count:val.length});
       ruleLen.classList.toggle('is-met', lenOk);
     }
     if (ruleAlnum) {
-      ruleAlnum.textContent = `${alnumOk ? '✓' : '○'} Letras y números combinados`;
+      ruleAlnum.textContent = t('ui.feedbackPasswordAdvice',{state:alnumOk?'✓':'○'});
       ruleAlnum.classList.toggle('is-met', alnumOk);
     }
 
@@ -95,7 +96,7 @@ if (dialog) {
 
     if (!val && !force) return setFieldState(password, 'setup-password-feedback', '');
     if (!lenOk) {
-      return setFieldState(password, 'setup-password-feedback', '', 'La contraseña debe tener al menos 10 caracteres.');
+      return setFieldState(password, 'setup-password-feedback', '', t('ui.text_8b9bd58da7e6'));
     }
     return setFieldState(password, 'setup-password-feedback', '');
   }
@@ -111,7 +112,7 @@ if (dialog) {
       return setFieldState(confirm, 'setup-confirm-feedback', 'setup-confirm-check', t('auth.mismatch'));
     }
     confirm.setCustomValidity('');
-    return setFieldState(confirm, 'setup-confirm-feedback', 'setup-confirm-check', '', '✓ Las contraseñas coinciden');
+    return setFieldState(confirm, 'setup-confirm-feedback', 'setup-confirm-check', '', t('ui.text_b9e4e0b8211c'));
   }
 
   nameInput.addEventListener('input', () => validateName(false));
@@ -158,7 +159,7 @@ if (dialog) {
     form.setAttribute('aria-busy', 'true');
     form.querySelectorAll('input,button').forEach((element) => { element.disabled = true; });
     try {
-      const response = await fetch(form.action, { method: 'POST', body: data, signal: AbortSignal.timeout(15000) });
+      const response = await feedbackFetch(form.action, { method: 'POST', body: data, signal: AbortSignal.timeout(15000) });
       const result = await response.json();
       if (response.ok) {
         form.reset();
@@ -209,7 +210,7 @@ for (const btn of document.querySelectorAll('[data-open-oauth]')) {
   btn.addEventListener('click', async () => {
     const provider = btn.getAttribute('data-open-oauth') || 'google';
     if (dialog?.open) dialog.close();
-    const loginStatus = document.querySelector('#login-status');
+    const loginStatus = document.querySelector('#login-status, [data-google-status]');
     const showOauthError = (msg) => {
       if (loginStatus) {
         loginStatus.textContent = msg;
@@ -238,8 +239,9 @@ for (const btn of document.querySelectorAll('[data-open-oauth]')) {
             try {
               const body = new FormData();
               body.set('provider', 'google');
+              body.set('link',btn.dataset.linkGoogle==='1'?'1':'0');
               body.set('access_token', tokenResponse.access_token);
-              const res = await fetch('/api/auth/oauth', { method: 'POST', body, signal: AbortSignal.timeout(20000) });
+              const res = await feedbackFetch('/api/auth/oauth', { method: 'POST', body, signal: AbortSignal.timeout(20000) });
               const data = await res.json();
               if (res.ok && data.next) window.location.assign(data.next);
               else showOauthError(data?.message || 'No pudimos completar el inicio de sesión con Google.');

@@ -1,0 +1,25 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Brand from '../components/Brand.astro';
+import UiIcon from '../components/UiIcon.astro';
+import {currentUser} from '../server/auth.js';
+import {verifiedEmail} from '../server/account-security.js';
+import '../styles/finance.css';
+import '../styles/verification.css';
+const user=Astro.locals.user??await currentUser(Astro);
+if(!user)return Astro.redirect('/login');
+if(verifiedEmail(user))return Astro.redirect(user.role==='admin'?'/admin':'/dashboard');
+Astro.response.headers.set('Cache-Control','no-store');
+import UiText from '../components/UiText.astro';
+import {getLocale as _uiLocale,createTranslator as _uiTranslator} from '../i18n/index.js';
+const _ui=_uiTranslator(_uiLocale(Astro));
+---
+<BaseLayout title={_ui('ui.text_ad9644df1028')} data-i18n-title="ui.text_ad9644df1028" hidePublicHeader>
+ <main id="main-content" class="verification-shell" tabindex="-1"><a href="/" class="verification-brand"><Brand /></a>
+ <section class="finance-card verification-card" aria-labelledby="verification-title"><UiIcon name="mail" size={40}/><h1 id="verification-title"><UiText k="ui.text_0a4ee7e2fb2e" /></h1><p><UiText k="ui.text_f1c06dd4fda6" /> <strong>{user.email}</strong><UiText k="ui.text_970e09e2e099" /></p>
+ <p><UiText k="ui.text_4eead736fa03" /></p>
+ <form data-email-verification action="/api/auth/verificar-correo" method="post"><input type="hidden" name="action" value="verify"/><label class="finance-field"><span><UiText k="recovery.codeLabel" /></span><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required aria-describedby="verification-help"/></label><small id="verification-help"><UiText k="ui.text_7bbad0c63e72" /></small><button class="primary-button" type="submit"><UiText k="ui.text_c0b5c6a7240d" /></button></form>
+ <button class="finance-pill" type="button" data-resend-email><UiText k="ui.text_b3d9ec121d58" /></button><p role="status" aria-live="polite" data-email-status></p>
+ <a class="text-button" href="/configuracion"><UiText k="ui.text_20a54c8f935e" /></a><form action="/api/auth/logout" method="post"><button class="finance-pill" type="submit"><UiText k="admin.logout" /></button></form>
+ </section></main><script>import '../scripts/email-verification.js';</script>
+</BaseLayout>

@@ -1,6 +1,7 @@
+import { validPassword } from '../../lib/passwordPolicy.js';
 import { createHash } from 'node:crypto';
 import { SESSION_COOKIE, currentUser, json, sameOrigin, startSession } from '../../server/auth.js';
-import { one, query } from '../../server/database.js';
+import { one, query, transaction } from '../../server/database.js';
 import { hashPassword, verifyPassword } from '../../server/passwords.js';
 import { mailConfig, sendMail } from '../../server/mail.js';
 import { takeRequest } from '../../server/request-limits.js';
@@ -28,6 +29,7 @@ export async function POST(context) {
   const action = String(data.get('action') || '');
 
   if (action === 'change-password') {
+    if (!await takeRequest('change-password',user.id,5,900000)) return json({message:'Espera unos minutos antes de volver a intentar.'},429);
     const currentPassword = String(data.get('currentPassword') || '');
     const newPassword = String(data.get('newPassword') || '');
     const confirmPassword = String(data.get('confirmPassword') || '');
@@ -35,8 +37,8 @@ export async function POST(context) {
     if (!currentPassword) {
       return json({ message: 'Escribe tu contraseña actual.' }, 400);
     }
-    if (newPassword.length < 8 || newPassword.length > 128) {
-      return json({ message: 'La nueva contraseña debe tener entre 8 y 128 caracteres.' }, 400);
+    if (!validPassword(newPassword)) {
+      return json({ message: 'La nueva contraseña debe tener entre 10 y 128 caracteres.' }, 400);
     }
     if (newPassword !== confirmPassword) {
       return json({ message: 'Las contraseñas nuevas no coinciden.' }, 400);
@@ -54,9 +56,18 @@ export async function POST(context) {
     }
 
     const nextHash = await hashPassword(newPassword);
-    await query('UPDATE users SET password_hash = ? WHERE id = ?', [nextHash, user.id]);
-    await query('DELETE FROM sessions WHERE user_id = ?', [user.id]);
-    await startSession(context, { ...user, password_hash: nextHash }, false);
+    const changed = await transaction(async connection => {
+      const current = await one('SELECT password_hash,status FROM users WHERE id=? FOR UPDATE', [user.id], connection);
+      if (!current || current.status !== 'active' || current.password_hash !== stored.password_hash) return false;
+      await query('UPDATE users SET password_hash=? WHERE id=?', [nextHash, user.id], connection);
+      await query('DELETE FROM sessions WHERE user_id=?', [user.id], connection);
+      await query('DELETE FROM password_resets WHERE user_id=?', [user.id], connection);
+      await query('DELETE FROM password_recovery_codes WHERE user_id=?', [user.id], connection);
+      return true;
+    });
+    if (!changed || !await startSession(context, { ...user, password_hash: nextHash }, false)) {
+      return json({ message: 'Tu sesión cambió. Vuelve a iniciar sesión.' }, 409);
+    }
     return json({ ok: true, message: 'Tu contraseña se actualizó correctamente.' });
   }
 

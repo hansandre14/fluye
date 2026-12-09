@@ -1,3 +1,4 @@
+import { needsEmailVerification } from '../../../server/account-security.js';
 import { authenticate, blockedFor, failedLogin, json, normalizeEmail, sameOrigin, startSession, validEmail } from '../../../server/auth.js';
 export async function POST(context) {
   const { request, url, clientAddress } = context;
@@ -23,7 +24,7 @@ export async function POST(context) {
     if (!await startSession(context, user, data.get('remember') === 'on')) {
       return json({ message: 'Tu contraseña cambió. Intenta ingresar con la nueva.' }, 401);
     }
-    return json({ ok: true, next: user.role === 'admin' ? '/admin' : '/dashboard' });
+    return json({ ok: true, next: needsEmailVerification(user) ? '/verificar-correo' : user.role === 'admin' ? '/admin' : '/dashboard' });
   } catch {
     return json({ message: 'No pudimos completar el acceso. Inténtalo de nuevo.' }, 500);
   }

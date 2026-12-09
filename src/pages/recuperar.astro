@@ -1,22 +1,46 @@
 ---
 import RecoveryLayout from '../layouts/RecoveryLayout.astro';
-import { getLocale, createTranslator } from '../i18n/index.js';
-const t = createTranslator(getLocale(Astro));
-Astro.response.headers.set('Cache-Control', 'no-store');
+import Art from '../components/RecoveryArt.astro';
+import Icon from '../components/RecoveryIcon.astro';
+import {getLocale,createTranslator} from '../i18n/index.js';
+const t=createTranslator(getLocale(Astro));
+Astro.response.headers.set('Cache-Control','no-store');
+Astro.response.headers.set('Referrer-Policy','no-referrer');
 ---
-<RecoveryLayout documentTitleKey="recovery.documentTitle" title={t('recovery.title')} titleKey="recovery.title" description={t('recovery.description')} descriptionKey="recovery.description">
-  <form method="post" action="/api/auth/recuperar" data-recovery novalidate>
-    <div class="field">
-      <label for="recovery-email" data-i18n="auth.email">{t('auth.email')}</label>
-      <div class="input-wrap">
-        <input id="recovery-email" type="email" name="email" autocomplete="email" maxlength="254" placeholder={t('auth.emailPlaceholder')} data-i18n-placeholder="auth.emailPlaceholder" required aria-describedby="recovery-email-feedback" />
-        <span id="recovery-email-check" class="email-check" aria-hidden="true" hidden>✓</span>
-      </div>
-      <p id="recovery-email-feedback" class="field-feedback" hidden></p>
-    </div>
-
-<p class="status-message" role="status" data-recovery-status hidden></p>
-    <button class="primary-button" type="submit" data-i18n="recovery.send">{t('recovery.send')}</button>
+<RecoveryLayout documentTitleKey="recovery.documentTitle" title={t('recovery.title')}>
+ <div data-recovery-flow>
+  <ol class="recovery-steps" aria-label={t('recovery.stepLabel')} data-i18n-aria-label="recovery.stepLabel">
+   {['email','code','password'].map((step,index)=><li data-recovery-step={step} aria-current={index===0?'step':undefined}><span aria-hidden="true">{index+1}</span><strong data-i18n={'recovery.'+step+'Step'}>{t('recovery.'+step+'Step')}</strong></li>)}
+  </ol>
+  <p class="status-message recovery-status" role="status" aria-live="polite" data-recovery-status hidden></p>
+  <form method="post" action="/api/auth/recuperar" data-recovery-stage="email" novalidate>
+   <header class="recovery-form-heading"><Art id="recovery-email-art" class="recovery-card-art"/><h2 data-stage-heading tabindex="-1" data-i18n="recovery.title">{t('recovery.title')}</h2><p data-i18n="recovery.emailDescription">{t('recovery.emailDescription')}</p></header>
+   <div class="field"><label for="recovery-email"><Icon name="mail"/><span data-i18n="auth.email">{t('auth.email')}</span></label><input id="recovery-email" name="email" type="email" autocomplete="email" maxlength="254" required placeholder={t('auth.emailPlaceholder')} data-i18n-placeholder="auth.emailPlaceholder" /></div>
+   <button class="recovery-primary" type="submit"><Icon name="send"/><span data-submit-label data-i18n="recovery.send">{t('recovery.send')}</span></button>
+   <aside class="recovery-info"><Icon name="info"/><p data-i18n="recovery.inboxHint">{t('recovery.inboxHint')}</p></aside>
   </form>
-
+  <form method="post" action="/api/auth/verificar-codigo" data-recovery-stage="code" hidden novalidate>
+   <header class="recovery-form-heading"><Art id="recovery-code-art" class="recovery-card-art"/><h2 tabindex="-1" data-stage-heading data-i18n="recovery.enterCode">{t('recovery.enterCode')}</h2><p class="recovery-destination" data-code-destination></p></header>
+   <fieldset class="recovery-code-field"><legend class="visually-hidden" data-i18n="recovery.codeLabel">{t('recovery.codeLabel')}</legend>
+    <input id="recovery-code" name="code" type="hidden" />
+    <div class="recovery-code-boxes">{Array.from({length:6},(_,index)=><input type="text" data-code-digit={index} inputmode="numeric" autocomplete={index===0?'one-time-code':'off'} maxlength={index===0?6:1} aria-label={t('recovery.digitLabel',{position:index+1})} data-i18n-aria-label="recovery.digitLabel" data-i18n-params={JSON.stringify({position:index+1})} aria-describedby="recovery-code-help" spellcheck="false" />)}</div>
+    <p id="recovery-code-help" class="recovery-help" data-i18n="recovery.codeHelp">{t('recovery.codeHelp')}</p>
+   </fieldset>
+   <button class="recovery-primary" type="submit"><Icon name="shield"/><span data-submit-label data-i18n="recovery.verify">{t('recovery.verify')}</span></button>
+   <div class="recovery-resend-block"><p><span data-resend-lead></span> <strong data-resend-clock></strong></p><button type="button" class="recovery-text-button" data-resend-code data-i18n="recovery.resend">{t('recovery.resend')}</button></div>
+   <button type="button" class="recovery-text-button recovery-change-email" data-change-recovery-email data-i18n="recovery.changeEmail">{t('recovery.changeEmail')}</button>
+  </form>
+  <form method="post" action="/api/auth/restablecer" data-recovery-stage="password" hidden novalidate>
+   <header class="recovery-form-heading recovery-password-heading"><Art kind="lock" id="recovery-password-art" class="recovery-card-art"/><h2 tabindex="-1" data-stage-heading data-i18n="recovery.passwordTitle">{t('recovery.passwordTitle')}</h2><p data-i18n="recovery.verifiedCode">{t('recovery.verifiedCode')}</p></header>
+   <div class="field"><label for="new-password" data-i18n="recovery.newPassword">{t('recovery.newPassword')}</label>
+    <div class="recovery-password-input"><input id="new-password" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required placeholder={t('recovery.passwordPlaceholder')} data-i18n-placeholder="recovery.passwordPlaceholder" aria-describedby="recovery-password-help recovery-strength-text"/><button type="button" data-password-visibility="new-password" data-recovery-show-password aria-pressed="false" aria-controls="new-password" aria-label={t('recovery.showPassword')}><Icon name="eye" data-eye-open/><Icon name="eyeOff" data-eye-closed hidden/><span class="visually-hidden" data-visibility-label data-i18n="recovery.showPassword">{t('recovery.showPassword')}</span></button></div>
+    <div class="recovery-strength" data-strength-score="0"><div class="recovery-strength-bars" role="meter" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0" aria-label={t('recovery.strengthTitle')} data-i18n-aria-label="recovery.strengthTitle">{[1,2,3,4].map(n=><span data-strength-bar={n}></span>)}</div><p id="recovery-strength-text"><span data-i18n="recovery.strengthTitle">{t('recovery.strengthTitle')}</span>: <strong data-strength-label></strong></p></div>
+   </div>
+   <div class="field"><label for="new-confirm" data-i18n="auth.confirm">{t('auth.confirm')}</label><div class="recovery-password-input"><input id="new-confirm" name="confirm" type="password" autocomplete="new-password" minlength="10" maxlength="128" required placeholder={t('recovery.confirmPlaceholder')} data-i18n-placeholder="recovery.confirmPlaceholder"/><button type="button" data-password-visibility="new-confirm" aria-pressed="false" aria-controls="new-confirm" aria-label={t('recovery.showPassword')}><Icon name="eye" data-eye-open/><Icon name="eyeOff" data-eye-closed hidden/><span class="visually-hidden" data-visibility-label data-i18n="recovery.showPassword">{t('recovery.showPassword')}</span></button></div></div>
+   <aside class="recovery-tips"><h3><Icon name="shield"/><span data-i18n="recovery.tipsTitle">{t('recovery.tipsTitle')}</span></h3><ul><li id="recovery-password-help" data-i18n="recovery.tipLength">{t('recovery.tipLength')}</li><li data-i18n="recovery.tipVariety">{t('recovery.tipVariety')}</li><li data-i18n="recovery.tipPersonal">{t('recovery.tipPersonal')}</li></ul></aside>
+   <button class="recovery-primary" type="submit"><span data-submit-label data-i18n="recovery.save">{t('recovery.save')}</span></button>
+   <button type="button" class="recovery-text-button" data-change-recovery-email data-i18n="recovery.requestAnother">{t('recovery.requestAnother')}</button>
+  </form>
+  <section data-recovery-stage="done" class="recovery-done" hidden><Art kind="lock" id="recovery-done-art" class="recovery-card-art"/><h2 tabindex="-1" data-stage-heading data-i18n="recovery.doneTitle">{t('recovery.doneTitle')}</h2><p data-i18n="recovery.doneMessage">{t('recovery.doneMessage')}</p><a class="recovery-primary" href="/login?clave=actualizada" data-i18n="recovery.goLogin">{t('recovery.goLogin')}</a></section>
+ </div>
 </RecoveryLayout>

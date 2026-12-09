@@ -86,11 +86,10 @@ export async function checkMailConfiguration(config) {
   finally { transport.close(); }
 }
 
-export async function sendRecoveryMail(config, email, token) {
-  const link = new URL('/restablecer', config.origin);
-  link.hash = 'token=' + token;
+export async function sendRecoveryMail(config, email, code) {
+  if (!/^\d{6}$/.test(code)) throw mailError('MAIL_INVALID_MESSAGE');
   await sendMail(config, {
-    to: email, subject: 'Restablece tu contraseña de Fluye', textEncoding: 'base64',
-    text: `Abre este enlace para establecer una contraseña nueva:\n\n${link.href}\n\nEl enlace vence en 15 minutos y se puede usar una sola vez. Si no lo solicitaste, ignora este mensaje.`,
+    to: email, subject: 'Tu código para recuperar Fluye', textEncoding: 'base64',
+    text: `Tu código de recuperación de Fluye es: ${code}\n\nIntroduce los 6 dígitos en la página de Fluye donde solicitaste la recuperación.\n\nEl código vence en 10 minutos, permite hasta 5 intentos y sirve una sola vez. Si solicitas otro, el anterior deja de funcionar. Si no lo solicitaste, ignora este mensaje. No compartas este código.`,
   });
 }

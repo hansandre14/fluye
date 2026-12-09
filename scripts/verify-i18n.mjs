@@ -101,3 +101,11 @@ test('El reloj usa Lima y formato 24 horas incluso al cambiar el día UTC', () =
   assert.equal(formatRegionalNow(new Date('2026-11-17T05:00:00Z')), '17/11/2026 · 00:00');
   assert.equal(formatRegionalNow(new Date('2026-01-01T04:59:00Z')), '31/12/2025 · 23:59');
 });
+
+import {translateLiteral} from '../src/i18n/messages.js';
+test('Los mensajes UI literales y parametrizados se traducen sin alterar datos libres',()=>{
+ assert.notEqual(translateLiteral('Reenviar en 42 s','qu'),'Reenviar en 42 s');
+ assert.ok(translateLiteral('Reenviar en 42 s','qu').includes('42'));
+ assert.equal(translateLiteral('Compra particular de Ana','qu'),'Compra particular de Ana');
+ assert.equal(translateLiteral('Reenviar en 42 s','es'),'Reenviar en 42 s');
+});

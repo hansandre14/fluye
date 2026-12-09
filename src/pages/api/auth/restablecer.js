@@ -1,21 +1,19 @@
-import { json, sameOrigin } from '../../../server/auth.js';
-import { redeemRecovery, validResetToken } from '../../../server/recovery.js';
+import { json, normalizeEmail, sameOrigin, validEmail } from '../../../server/auth.js';
+import { GRANT_COOKIE, CHALLENGE_COOKIE, clearRecoveryCookie, redeemRecovery } from '../../../server/recovery.js';
 import { takeRequest } from '../../../server/request-limits.js';
-
-export async function POST({ request, url, clientAddress }) {
-  if (!sameOrigin(request, url)) return json({ message: 'Solicitud no permitida.' }, 403);
-  if (!await takeRequest('reset-ip', clientAddress, 12, 900000)) return json({ message: 'Espera unos minutos y vuelve a intentarlo.' }, 429);
-  let data;
-  try { data = await request.formData(); }
-  catch { return json({ message: 'No pudimos leer el formulario.' }, 400); }
-  const token = data.get('token');
-  const password = data.get('password');
-  const invalid = 'Este enlace venció, ya se usó o no es válido. Solicita uno nuevo.';
-  if (!validResetToken(token)) return json({ message: invalid }, 400);
-  if (typeof password !== 'string' || password.length < 10 || password.length > 128) {
-    return json({ message: 'La contraseña debe tener entre 10 y 128 caracteres.' }, 400);
-  }
-  if (password !== data.get('confirm')) return json({ message: 'Las contraseñas no coinciden.' }, 400);
-  if (!await redeemRecovery(token, password)) return json({ message: invalid }, 400);
-  return json({ ok: true });
+import { getLocale, createTranslator } from '../../../i18n/index.js';
+export async function POST(context) {
+  const {request,url,clientAddress}=context;
+  const t=createTranslator(getLocale(context));
+  if(!sameOrigin(request,url))return json({message:t('recovery.forbidden')},403);
+  if(!await takeRequest('reset-ip',clientAddress,120,900000))return json({message:t('recovery.tooMany')},429);
+  let data;try{data=await request.formData();}catch{return json({message:t('recovery.failed')},400);}
+  const email=typeof data.get('email')==='string'?normalizeEmail(data.get('email')):'';
+  const password=data.get('password');
+  if(typeof password!=='string'||password.length<10||password.length>128)return json({message:t('auth.serverPasswordLength')},400);
+  if(password!==data.get('confirm'))return json({message:t('auth.mismatch')},400);
+  const grant=context.cookies.get(GRANT_COOKIE)?.value;
+  if(!validEmail(email)||!await redeemRecovery(grant,email,password))return json({message:t('recovery.expiredAuthorization')},400);
+  clearRecoveryCookie(context,GRANT_COOKIE);clearRecoveryCookie(context,CHALLENGE_COOKIE);
+  return json({ok:true});
 }

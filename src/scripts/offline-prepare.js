@@ -1,16 +1,10 @@
-const shell = document.querySelector('[data-user-id]');
-if (shell) {
-  const id = shell.dataset.userId;
-  const status = document.querySelector('[data-offline-prepare-status]');
-  const syncNotice = document.querySelector('[data-sync-notice]');
-  const syncMessage = document.querySelector('[data-sync-message]');
-  const showSyncError = (message) => {
-    if (status) status.textContent = message;
-    if (syncMessage) syncMessage.textContent = message;
-    if (syncNotice) syncNotice.hidden = false;
-  };
-  const store = () => import(/* @vite-ignore */ new URL('/pwa/lite-store.js', window.location.origin).href);
-
+import {t,translateMessage} from '../i18n/client.js';
+const shell=document.querySelector('[data-user-id]');
+if(shell){
+ const id=shell.dataset.userId,status=document.querySelector('[data-offline-prepare-status]'),copyStatus=document.querySelector('[data-offline-copy-status]'),notice=document.querySelector('[data-sync-notice]'),message=document.querySelector('[data-sync-message]');
+ const store=()=>import(/* @vite-ignore */ new URL('/pwa/lite-store.js',location.origin).href);
+ const say=text=>{if(status)status.textContent=translateMessage(text);};
+ const showSyncError=text=>{say(text);if(message)message.textContent=translateMessage(text);if(notice)notice.hidden=false;};
   const registerAndCacheOffline = async () => {
     if (!('serviceWorker' in navigator) || !window.isSecureContext) {
       throw Error('Usa HTTPS o localhost.');
@@ -40,107 +34,25 @@ if (shell) {
 
   };
 
-  const syncAndSnapshot = async (force = false) => {
-    let s;
-    try { s = await store(); await s.bindUser(id); }
-    catch { showSyncError('No se pudo acceder a la copia local. Comprueba el almacenamiento del navegador.'); return; }
-    if (!navigator.onLine) { if (status) status.textContent = 'Sin conexión. Los pendientes permanecen en este dispositivo.'; return; }
-    const throttleKey = 'fluye_offline_autosync_' + id;
-    if (!force) {
-      try {
-        const last = Number(sessionStorage.getItem(throttleKey) || 0);
-        if (Date.now() - last < 60000) return;
-      } catch {}
-    }
 
-    try {
-      const rec = await s.getRecord(id);
-      if (rec?.pending?.length) {
-        await s.sync(id);
-      }
-      if ('serviceWorker' in navigator && window.isSecureContext) {
-        await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' });
-      }
-      const response = await fetch('/api/offline', { cache: 'no-store', signal: AbortSignal.timeout(15000) });
-      if (response.status === 403) { if (status) status.textContent = 'Muestra los montos para actualizar la copia sin conexión.'; return; }
-      if (!response.ok) throw Error(response.status === 401 ? 'Inicia sesión para sincronizar.' : 'No se pudo actualizar la copia. Reintenta.');
-      if (response.ok) {
-        const snapshot = await response.json();
-        if (snapshot.userId === id) {
-          await s.putSnapshot(snapshot);
-          if (syncNotice) syncNotice.hidden = true;
-          const remaining = (await s.getRecord(id))?.pending?.length || 0;
-          if (status) status.textContent = `Última sincronización: ${new Date().toLocaleString('es-PE')} · ${remaining} pendientes.`;
-          try {
-            sessionStorage.setItem(throttleKey, String(Date.now()));
-          } catch {}
-        }
-      }
-    } catch (error) {
-      const pending = (await s.getRecord(id).catch(() => null))?.pending?.length || 0;
-      showSyncError((error.message || 'No se pudo sincronizar.') + (pending ? ` ${pending} pendientes guardados en este dispositivo.` : ' Puedes reintentar.'));
-    }
-  };
-
-  document.querySelector('[data-sync-retry]')?.addEventListener('click', async (event) => {
-    const button = event.currentTarget; button.disabled = true;
-    try { await syncAndSnapshot(true); } finally { button.disabled = false; }
-  });
-  void syncAndSnapshot(false);
-  window.addEventListener('online', () => {
-    void syncAndSnapshot(true);
-  });
-
-  const button = document.querySelector('[data-prepare-offline]');
-  if (status) {
-    void store().then(async (s) => {
-      const rec = await s.getRecord(id);
-      if (rec?.snapshot?.downloadedAt && !status.textContent) {
-        status.textContent = 'Última copia: ' + new Date(rec.snapshot.downloadedAt).toLocaleString('es-PE');
-      }
-    }).catch(() => {});
-  }
-
-  button?.addEventListener('click', async () => {
-    button.disabled = true;
-    if (status) status.textContent = 'Actualizando copia para este dispositivo...';
-    try {
-      await registerAndCacheOffline();
-      const s = await store();
-      const rec = await s.getRecord(id);
-      if (rec?.pending?.length) await s.sync(id);
-      const response = await fetch('/api/offline', { cache: 'no-store', signal: AbortSignal.timeout(20000) });
-      const snapshot = await response.json();
-      if (!response.ok) throw Error(snapshot.message);
-      if (snapshot.userId !== id) throw Error('La sesión cambió.');
-      await s.putSnapshot(snapshot);
-      if (status) status.textContent = 'Copia lista: hasta 300 movimientos por cuenta y presupuestos guardados en este dispositivo.';
-    } catch (e) {
-      if (status) status.textContent = e.message || 'No se pudo preparar la copia.';
-    } finally {
-      button.disabled = false;
-    }
-  });
-
-  for (const form of document.querySelectorAll('form[action="/api/auth/logout"]')) {
-    form.addEventListener('submit', async (event) => {
-      if (form.dataset.offlineCleared) return;
-      event.preventDefault();
-      try {
-        const s = await store();
-        if ((await s.getRecord(id))?.pending?.length) {
-          const msg = 'Sincroniza los pendientes en Modo sin conexión antes de cerrar sesión.';
-          const target = document.querySelector('[data-settings-session-status]') || status;
-          if (target) target.textContent = msg;
-          return;
-        }
-        await s.clearUser(id);
-        form.dataset.offlineCleared = '1';
-        form.requestSubmit();
-      } catch {
-        const target = document.querySelector('[data-settings-session-status]') || status;
-        if (target) target.textContent = 'No se pudo limpiar la copia local. Reintenta.';
-      }
-    });
-  }
+ async function refreshStatus(){const s=await store(),state=await s.offlineStatus(id);if(copyStatus)copyStatus.textContent=state.consent?t('ui.feedbackCopyStatus',{count:state.pending,date:state.downloadedAt?new Date(state.downloadedAt).toLocaleString('es-PE'):translateMessage('todavía no descargada')}):state.legacy?`Copia anterior conservada · ${state.pending} pendiente(s). Autoriza y protege la copia antes de abrirla.`:'Sin copia privada. No se guardarán tus datos offline hasta que lo autorices.';return state;}
+ async function syncAndSnapshot(force=false){let s,state;try{s=await store();state=await s.offlineStatus(id);if(!state.consent)return;await s.getRecord(id);}catch(error){say(error.message||'Desbloquea la copia desde Configuración.');return;}
+  if(!navigator.onLine){say('Sin conexión. Los pendientes siguen cifrados en este dispositivo.');return;}
+  const throttle='fluye_offline_autosync_'+id;
+  if(!force){try{if(Date.now()-Number(sessionStorage.getItem(throttle)||0)<60000)return;}catch{}}
+  try{say('Sincronizando…');if(state.pending)await s.sync(id);const response=await fetch('/api/offline',{cache:'no-store',signal:AbortSignal.timeout(15000)});if(response.status===401){await s.lockUser(id);throw Error('Tu sesión terminó. La copia permanece bloqueada.');}if(response.status===403){say('Muestra los montos y verifica tu correo para actualizar la copia.');return;}if(!response.ok)throw Error('No se pudo actualizar la copia. Reintenta.');const snapshot=await response.json();if(snapshot.userId!==id)throw Error('La sesión cambió.');await s.putSnapshot(snapshot);if(notice)notice.hidden=true;say('Sincronizado. '+new Date().toLocaleString('es-PE'));try{sessionStorage.setItem(throttle,String(Date.now()));}catch{}await refreshStatus();}catch(error){showSyncError(error.message||'No se pudo sincronizar. Los pendientes se conservan.');}
+ }
+ const dialog=document.querySelector('[data-offline-consent]'),consentForm=document.querySelector('[data-offline-consent-form]'),consentError=document.querySelector('[data-offline-consent-error]');let opener;
+ function openConsent(event){if(!dialog){showSyncError('Abre Configuración → Datos y privacidad para autorizar o desbloquear la copia.');return;}opener=event?.currentTarget;dialog.showModal();consentForm.elements.localPassword.focus();}
+ document.querySelector('[data-offline-authorize]')?.addEventListener('click',openConsent);
+ document.querySelector('[data-offline-consent-cancel]')?.addEventListener('click',()=>dialog.close());
+ dialog?.addEventListener('close',()=>{consentForm.reset();if(consentError)consentError.hidden=true;opener?.focus();});
+ consentForm?.addEventListener('submit',async event=>{event.preventDefault();if(!consentForm.reportValidity())return;const button=consentForm.querySelector('[type=submit]');button.disabled=true;consentError.hidden=true;try{await registerAndCacheOffline();const s=await store();await s.enableOffline(id,consentForm.elements.localPassword.value);dialog.close();await syncAndSnapshot(true);}catch(error){consentError.textContent=error.message||'No se pudo preparar la copia.';consentError.hidden=false;}finally{button.disabled=false;}});
+ document.querySelector('[data-prepare-offline]')?.addEventListener('click',async event=>{try{const s=await store();if(!(await s.offlineStatus(id)).consent){openConsent(event);return;}await s.getRecord(id);await registerAndCacheOffline();await syncAndSnapshot(true);}catch(error){if(error.code?.startsWith('OFFLINE_'))openConsent(event);else showSyncError(error.message);}});
+ document.querySelector('[data-offline-lock]')?.addEventListener('click',async()=>{try{await(await store()).lockUser(id);say('Copia bloqueada. Vuelve a introducir tu clave local para abrirla.');}catch(error){say(error.message);}});
+ document.querySelector('[data-offline-revoke]')?.addEventListener('click',async()=>{try{const s=await store(),state=await s.offlineStatus(id);const text=state.pending?`Hay ${state.pending} movimiento(s) sin sincronizar. Eliminarlos es irreversible. ¿Eliminar la copia y esos pendientes?`:'¿Eliminar la copia local y revocar el permiso de almacenamiento offline? Los datos del servidor se conservan.';if(!confirm(text))return;await s.clearUser(id,{discardPending:state.pending>0});await refreshStatus();say('Copia local eliminada. Permiso revocado.');}catch(error){say(error.message);}});
+ document.querySelector('[data-sync-retry]')?.addEventListener('click',()=>void syncAndSnapshot(true));
+ void refreshStatus().catch(()=>say('No se pudo consultar el almacenamiento del navegador.'));
+ void syncAndSnapshot(false);window.addEventListener('online',()=>void syncAndSnapshot(true));
+ for(const form of document.querySelectorAll('form[action="/api/auth/logout"]'))form.addEventListener('submit',async event=>{if(form.dataset.offlineCleared)return;event.preventDefault();try{const s=await store(),state=await s.offlineStatus(id);if(state.pending){if(!confirm(`Hay ${state.pending} pendiente(s). Se conservarán cifrados y necesitarás la clave local y esta misma cuenta para sincronizarlos. ¿Cerrar sesión?`))return;await s.lockUser(id);}else await s.clearUser(id);form.dataset.offlineCleared='1';form.requestSubmit();}catch(error){showSyncError(error.message||'No se pudo proteger la copia antes de salir.');}});
 }

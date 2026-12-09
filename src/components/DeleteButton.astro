@@ -134,11 +134,7 @@ const {
         setText(status, 'movement.deleteRequested');
 
         // 3. Canal Auditivo (660 Hz -> 440 Hz, 180 ms) + 4. Canal Háptico ([50, 30, 50] ms)
-        triggerSignature('cancelacion', {
-          forceAudio: sound.checked,
-          enableAudio: sound.checked,
-          enableHaptic: haptic.checked && supportsHaptics,
-        });
+        // Outcome audio/haptics are emitted by finance.js after server confirmation.
       };
 
       // Captura antes de que finance.js desactive los controles y envíe la petición.

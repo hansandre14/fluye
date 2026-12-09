@@ -1,6 +1,9 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Brand from '../components/Brand.astro';
+import UiIcon from '../components/UiIcon.astro';
+import UiText from '../components/UiText.astro';
+import '../styles/visual-refresh.css';
 import ContrastToggle from '../components/ContrastToggle.astro';
 import LanguageSelector from '../components/LanguageSelector.astro';
 import T from '../components/AdminText.astro';
@@ -27,12 +30,12 @@ const totalMov=Math.max(1,Number(data.kpis.totalMovements));
 const smtpCheck=data.infra.mailCheck;
 ---
 <BaseLayout title={t('admin.title')+' | Fluye'} hidePublicHeader>
- <div class="finance-shell admin-shell">
+ <div class="finance-shell admin-shell admin-redesign">
   <header class="admin-topbar">
    <div class="admin-brand-group"><Brand /><T k="account" tag="span" class="account-badge" /></div>
    <div class="finance-controls">
-    <LanguageSelector id="admin-language" /><ContrastToggle />
-    <button type="button" class="finance-pill" data-theme-toggle aria-pressed="false"><span data-theme-icon aria-hidden="true"></span><span data-theme-label data-i18n="layout.dark">{t('layout.dark')}</span></button>
+    <LanguageSelector outlined id="admin-language" /><ContrastToggle />
+    <button type="button" class="finance-pill" data-theme-toggle aria-pressed="false"><UiIcon name="moon" /><span data-theme-label data-i18n="layout.dark">{t('layout.dark')}</span></button>
     <a class="finance-pill" href="/configuracion"><T k="profile" /></a>
     <form method="post" action="/api/auth/logout"><button type="submit" class="finance-pill admin-logout-btn"><T k="logout" /></button></form>
    </div>
@@ -43,33 +46,15 @@ const smtpCheck=data.infra.mailCheck;
     <a class="finance-pill" href={link()}><svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg><T k="refresh" /></a>
    </div>
    <T k="updated" params={{date:formatTs(data.checkedAt)}} tag="p" class="admin-timestamp" />
-   <aside class="admin-privacy-banner"><div><T k="privacy" tag="strong" /><T k="privacyNote" tag="p" /></div></aside>
+   <aside class="admin-privacy-banner"><span class="admin-banner-icon"><UiIcon name="shield" size={30} /></span><div><T k="privacy" tag="strong" /><T k="privacyNote" tag="p" /></div></aside>
    {noticeKey&&<div class:list={['admin-result',Astro.url.searchParams.has('error')?'is-error':'is-success']} role={Astro.url.searchParams.has('error')?'alert':'status'}><T k={noticeKey} /></div>}
    <section class="admin-kpi-grid" aria-label={t('admin.title')}>
-    <article class="finance-card admin-kpi-card"><T k="registered" /><strong>{data.kpis.totalUsers}</strong><small><T k="enabled" />: {data.kpis.enabledUsers} · <T k="suspended" />: {data.kpis.suspendedUsers}</small></article>
-    <article class="finance-card admin-kpi-card"><T k="sessions" /><strong>{data.kpis.activeSessions}</strong><T k="accountLocks" params={{count:data.kpis.lockedAccounts}} tag="small" /></article>
-    <article class="finance-card admin-kpi-card"><T k="movements" /><strong>{Number(data.kpis.totalMovements).toLocaleString('es-PE')}</strong><T k="methodsNote" tag="small" /></article>
-    <article class="finance-card admin-kpi-card"><T k="budgets" /><strong>{data.kpis.totalBudgets}</strong><T k="privacy" tag="small" /></article>
+    <article class="finance-card admin-kpi-card"><span class="admin-kpi-icon"><UiIcon name="users" size={30} /></span><div><T k="registered" /><strong>{data.kpis.totalUsers}</strong><small><T k="enabled" />: {data.kpis.enabledUsers} · <T k="suspended" />: {data.kpis.suspendedUsers}</small></div></article>
+    <article class="finance-card admin-kpi-card"><span class="admin-kpi-icon"><UiIcon name="devices" size={30} /></span><div><T k="sessions" /><strong>{data.kpis.activeSessions}</strong><T k="accountLocks" params={{count:data.kpis.lockedAccounts}} tag="small" /></div></article>
+    <article class="finance-card admin-kpi-card"><span class="admin-kpi-icon"><UiIcon name="database" size={30} /></span><div><T k="movements" /><strong>{Number(data.kpis.totalMovements).toLocaleString('es-PE')}</strong><T k="methodsNote" tag="small" /></div></article>
+    <article class="finance-card admin-kpi-card"><span class="admin-kpi-icon"><UiIcon name="tag" size={30} /></span><div><T k="budgets" /><strong>{data.kpis.totalBudgets}</strong><T k="privacy" tag="small" /></div></article>
    </section>
-   <section class="admin-split-grid">
-    <article class="finance-card admin-panel">
-     <T k="methods" tag="h2" /><T k="methodsNote" tag="p" class="admin-panel-sub" />
-     <div class="admin-bars">{Object.entries(data.kpis.channels).map(([method,count])=><div class="admin-bar-row"><div class="admin-bar-head"><T k={method} /><span>{count} · {Math.round(count/totalMov*100)} %</span></div><meter min="0" max={totalMov} value={count} aria-label={t('admin.'+method)}>{count}</meter></div>)}</div>
-    </article>
-    <article class="finance-card admin-panel">
-     <T k="services" tag="h2" /><T k="servicesNote" tag="p" class="admin-panel-sub" />
-     <div class="admin-infra-list">
-      <div class="admin-infra-item"><div><T k="database" tag="strong" /><T k="dbVerified" params={{ms:data.infra.dbLatencyMs}} tag="small" /></div><T k="verified" class="admin-status-pill ok" /></div>
-      <div class="admin-infra-item"><div><T k="smtp" tag="strong" /><T k="smtpNote" tag="small" />{smtpCheck&&<T k="checked" params={{date:formatTs(smtpCheck.checked_at)}} tag="small" />}</div><T k={!data.infra.mailConfigured?'missing':smtpCheck?.state==='ok'?'verified':smtpCheck?.state==='error'?'error':'configured'} class:list={['admin-status-pill',smtpCheck?.state==='ok'?'ok':'warn']} /></div>
-      <Action action="check-mail" returnTo={returnTo} disabled={!data.infra.mailConfigured} />
-      <div class="admin-infra-item"><div><T k="google" tag="strong" /><T k="googleNote" tag="small" /></div><T k={data.infra.googleConfigured?'configured':'missing'} class="admin-status-pill warn" /></div>
-     </div>
-    </article>
-   </section>
-   <section class="finance-card admin-panel admin-locks">
-    <div><T k="locks" tag="h2" /><T k="accountLocks" params={{count:data.kpis.lockedAccounts}} tag="p" /><T k="otherLocks" params={{count:data.kpis.otherLocks}} tag="p" /></div>
-    <Action action="unlock-all" returnTo={returnTo} disabled={!Number(data.kpis.totalLocks)} />
-   </section>
+   <div class="admin-workspace">
    <section id="usuarios" class="finance-card admin-panel">
     <T k="users" tag="h2" />
     <form method="get" action="/admin#usuarios" class="admin-filter-form">
@@ -83,7 +68,7 @@ const smtpCheck=data.infra.mailCheck;
      <caption class="visually-hidden">{t('admin.users')}</caption>
      <thead><tr>{['person','role','state','sessions','movements','actionsLabel'].map(k=><th scope="col"><T k={k} /></th>)}</tr></thead>
      <tbody>{data.users.map(u=><tr>
-      <td data-label={t('admin.person')}><strong>{u.name}</strong><small>{u.email}</small><small>{formatTs(u.created_at)}</small></td>
+      <td data-label={t('admin.person')}><div class="admin-person"><span class="admin-user-avatar" aria-hidden="true">{u.name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()}</span><div><strong>{u.name}</strong><small>{u.email}</small><small>{formatTs(u.created_at)}</small></div></div></td>
       <td data-label={t('admin.role')}><T k={u.role==='admin'?'admin':'user'} class="admin-status-pill" /></td>
       <td data-label={t('admin.state')}><T k={u.status==='suspended'?'restricted':'active'} class:list={['admin-status-pill',u.status==='suspended'?'danger':'ok']} />{u.blockedSeconds>0&&<T k="blockedSeconds" params={{seconds:u.blockedSeconds}} class="admin-status-pill warn" />}</td>
       <td data-label={t('admin.sessions')}>{u.activeSessions}</td><td data-label={t('admin.movements')}>{u.movementCount}</td>
@@ -97,6 +82,28 @@ const smtpCheck=data.infra.mailCheck;
     {!data.users.length&&<T k="noUsers" tag="p" class="admin-empty" />}
     <nav class="admin-pagination" aria-label={t('admin.users')}><T k="range" params={{total:data.usersPage.total,page:data.usersPage.page,pages:data.usersPage.pages}} /><div>{data.usersPage.page>1&&<a class="finance-pill" href={link({pagina:data.usersPage.page-1},'#usuarios')}><T k="previous" /></a>}{data.usersPage.page < data.usersPage.pages&&<a class="finance-pill" href={link({pagina:data.usersPage.page+1},'#usuarios')}><T k="next" /></a>}</div></nav>
    </section>
+    <aside class="admin-service-column" aria-label="Herramientas de administración">
+    <article class="finance-card admin-panel">
+     <T k="services" tag="h2" /><T k="servicesNote" tag="p" class="admin-panel-sub" /><p class="admin-panel-sub"><UiText k="ui.feedbackSecurityMail" params={{pending:data.infra.mailQueue.pending,accepted:data.infra.mailQueue.accepted,failed:data.infra.mailQueue.failed}} /></p>
+     <div class="admin-infra-list">
+      <div class="admin-infra-item"><span class="admin-service-icon"><UiIcon name="database" /></span><div><T k="database" tag="strong" /><T k="dbVerified" params={{ms:data.infra.dbLatencyMs}} tag="small" /></div><T k="verified" class="admin-status-pill ok" /></div>
+      <div class="admin-infra-item"><span class="admin-service-icon"><UiIcon name="mail" /></span><div><T k="smtp" tag="strong" /><T k="smtpNote" tag="small" />{smtpCheck&&<T k="checked" params={{date:formatTs(smtpCheck.checked_at)}} tag="small" />}</div><T k={!data.infra.mailConfigured?'missing':smtpCheck?.state==='ok'?'verified':smtpCheck?.state==='error'?'error':'configured'} class:list={['admin-status-pill',smtpCheck?.state==='ok'?'ok':'warn']} /></div>
+      <Action action="check-mail" returnTo={returnTo} disabled={!data.infra.mailConfigured} />
+      <div class="admin-infra-item"><span class="admin-service-icon"><UiIcon name="globe" /></span><div><T k="google" tag="strong" /><T k="googleNote" tag="small" /></div><T k={data.infra.googleConfigured?'configured':'missing'} class="admin-status-pill warn" /></div>
+     </div>
+    </article>
+   <section class="finance-card admin-panel admin-locks">
+    <div><T k="locks" tag="h2" /><T k="accountLocks" params={{count:data.kpis.lockedAccounts}} tag="p" /><T k="otherLocks" params={{count:data.kpis.otherLocks}} tag="p" /></div>
+    <Action action="unlock-all" returnTo={returnTo} disabled={!Number(data.kpis.totalLocks)} />
+   </section>
+     <section class="finance-card admin-panel admin-quick-links"><h2><UiIcon name="bolt" /><T k="quickActions" /></h2><T k="quickActionsNote" tag="p" /><div><a class="finance-pill" href="#usuarios"><UiIcon name="users" /><T k="users" /></a><a class="finance-pill" href="#historial"><UiIcon name="history" /><T k="audit" /></a><a class="finance-pill" href={link()}><UiIcon name="refresh" /><T k="refresh" /></a></div></section>
+    </aside>
+   </div>
+   <section class="admin-methods-section" aria-label={t('admin.methods')}>
+    <article class="finance-card admin-panel">
+     <T k="methods" tag="h2" /><T k="methodsNote" tag="p" class="admin-panel-sub" />
+     <div class="admin-bars">{Object.entries(data.kpis.channels).map(([method,count])=><div class="admin-bar-row"><div class="admin-bar-head"><T k={method} /><span>{count} · {Math.round(count/totalMov*100)} %</span></div><meter min="0" max={totalMov} value={count} aria-label={t('admin.'+method)}>{count}</meter></div>)}</div>
+    </article>   </section>
    <section id="historial" class="finance-card admin-panel">
     <T k="audit" tag="h2" />
     <form method="get" action="/admin#historial" class="admin-filter-form admin-audit-filters">

@@ -776,3 +776,7 @@ html[data-theme="dark"] .inbox-code-box {
 }
 
 .pwa-update-notice{position:fixed;z-index:300;top:16px;left:50%;transform:translateX(-50%);width:min(92vw,540px);padding:18px;border:1px solid #9ac8c2;border-radius:18px;background:var(--surface,#fff);color:var(--ink,#1f2430);box-shadow:0 12px 35px #0003}.pwa-update-notice[hidden]{display:none}.pwa-update-notice p{margin:0 0 12px}.pwa-update-notice button{padding:10px 16px;border-radius:12px;border:1px solid #0f766e;margin-right:8px;cursor:pointer}.pwa-update-notice button:first-of-type{background:#0f766e;color:white}
+
+/* Accessible focus for controls not covered by the original input rule. */
+select:focus-visible, textarea:focus-visible { outline: 3px solid var(--primary); outline-offset: 4px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }

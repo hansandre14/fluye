@@ -1,7 +1,8 @@
+import {interpretSpokenMovement} from '../lib/spokenFinance.js';
 import { setText, translateMessage } from '../i18n/client.js';
 import { categoryKey } from '../i18n/index.js';
-import { cents } from '../lib/finance.js';
-import { triggerSignature } from '../lib/feedback/audioFeedback.js';
+import { cents, dateLabel } from '../lib/finance.js';
+import { triggerSignature, finishSignature } from '../lib/feedback/audioFeedback.js';
 import { scanReceiptFile } from '../lib/receiptOcr.js';
 import {
   clearDraftOffline,
@@ -184,84 +185,15 @@ if (entry instanceof HTMLFormElement) {
 
 
     function parseSpokenFinance(transcript) {
-      const source = container.querySelector('[name="capture_source"]');
-      if (source) source.value = 'voice';
-      const text = String(transcript || '').trim();
-      const lower = text.toLowerCase();
-      const isIncome = /(cobr[eé]|recib[ií]|sueldo|quincena|honorarios|venta|ingreso|dep[oó]sito|pagaron)/.test(lower);
-      const kindVal = isIncome ? 'ingreso' : 'gasto';
-
-      const numMatch = text.replace(/,/g, '.').match(/(\d{1,6}(?:\.\d{1,2})?)/);
-      const amountVal = numMatch ? Number(numMatch[1]).toFixed(2) : '';
-
-      const catRules = isIncome
-        ? [
-            [/honorario|consultor|asesor|proyecto|web/, 'Honorarios'],
-            [/venta|cliente|factura|pedido/, 'Ventas'],
-            [/sueldo|n[oó]mina|quincena|salario/, 'Salario'],
-            [/bono|ingreso/, 'Ingresos'],
-          ]
-        : [
-            [/almuerzo|cena|comida|men[uú]|supermercado|wong|restaurante|pollo|caf[eé]/, 'Alimentación'],
-            [/taxi|pasaje|movilidad|bus|uber|transporte|gasolina/, 'Transporte'],
-            [/internet|luz|agua|servidor|hosting|software|figma|servicio|celular/, 'Servicios'],
-            [/farmacia|pastilla|m[eé]dico|salud|cl[ií]nica|consulta/, 'Salud'],
-            [/libro|curso|universidad|matr[ií]cula|educaci[oó]n/, 'Educación'],
-            [/netflix|cine|juego|concierto|entretenimiento|spotify/, 'Entretenimiento'],
-            [/alquiler|departamento|casa|vivienda/, 'Vivienda'],
-            [/insumo|oficina|ropa|teclado|monitor|compra/, 'Compras'],
-          ];
-
-      let categoryVal = defaults[account.value]?.categories?.[kindVal]
-        || PREFERRED_POOLS[account.value]?.[kindVal]?.[0]
-        || (isIncome ? 'Honorarios' : 'Alimentación');
-      for (const [regex, cat] of catRules) {
-        if (regex.test(lower)) {
-          categoryVal = cat;
-          break;
-        }
-      }
-
-      let conceptVal = text
-        .replace(/^(gast[eé]|pagu[eé]|compr[eé]|recib[ií]|cobr[eé]|anota|registra)\s+/i, '')
-        .replace(/\b\d{1,6}(?:[.,]\d{1,2})?\s*(soles|pen|s\/)?\b/gi, '')
-        .replace(/\b(en|por|de|categor[ií]a)\s+(alimentaci[oó]n|transporte|servicios|salud|educaci[oó]n|entretenimiento|vivienda|compras|honorarios|ventas|salario)\b/gi, '')
-        .replace(/\b(en|por|de)\s+/i, '')
-        .replace(/\s+/g, ' ')
-        .trim();
-
-      if (!conceptVal || conceptVal.length < 2) {
-        conceptVal = isIncome ? `Ingreso por ${categoryVal}` : `Pago de ${categoryVal}`;
-      } else {
-        conceptVal = conceptVal[0].toUpperCase() + conceptVal.slice(1, 80);
-      }
-
-      if (/\bayer\b/.test(lower)) {
-        const parsedDate = new Date(entry.dataset.today + 'T12:00:00Z');
-        parsedDate.setUTCDate(parsedDate.getUTCDate() - 1);
-        date.value = parsedDate.toISOString().slice(0, 10);
-      } else { date.value = entry.dataset.today; }
-      applySmartFill({
-        kindVal,
-        amountVal: amountVal || amount.value,
-        conceptVal,
-        categoryVal,
-        noteVal: `Registrado por comando de voz: "${text}"`,
-      });
-      const transcriptNode = container.querySelector('[data-voice-transcript]');
-      if (transcriptNode) transcriptNode.textContent = text;
-      const resultValues = { 'amount': 'S/ ' + (amountVal || '—'), 'category': categoryVal, 'date': date.value };
-      for (const [key, value] of Object.entries(resultValues)) {
-        const node = container.querySelector('[data-voice-result-' + key + ']');
-        if (node) node.textContent = value;
-      }
-      const results = container.querySelector('[data-voice-results]');
-      if (results) results.hidden = false;
-      const useButton = container.querySelector('[data-use-voice]');
-      if (useButton) useButton.disabled = !(cents(amount.value) > 0);
-      if (voiceStatus) {
-        voiceStatus.textContent = `✓ Dictado procesado: "${text}" → ${isIncome ? 'Ingreso' : 'Gasto'} de S/ ${amountVal || '0.00'} (${categoryVal}).`;
-      }
+      const source=container.querySelector('[name="capture_source"]');if(source)source.value='voice';
+      const result=interpretSpokenMovement(transcript,{baseDate:entry.dataset.today,account:account.value});
+      date.value=result.date;
+      applySmartFill({kindVal:result.kind,amountVal:result.amount,conceptVal:result.concept,categoryVal:result.category,noteVal:`Registrado por voz: "${transcript}"`});
+      const transcriptNode=container.querySelector('[data-voice-transcript]');if(transcriptNode)transcriptNode.textContent=transcript;
+      for(const [key,value]of Object.entries({amount:result.amount?'S/ '+result.amount:'Revisar monto',category:result.category,date:result.date||'Revisar fecha'})){const node=container.querySelector('[data-voice-result-'+key+']');if(node)node.textContent=value;}
+      const results=container.querySelector('[data-voice-results]');if(results)results.hidden=false;
+      const useButton=container.querySelector('[data-use-voice]');if(useButton)useButton.disabled=!result.amount;
+      if(voiceStatus)voiceStatus.textContent=[result.needsReview?'Revisa los datos reconocidos antes de continuar.':'Datos reconocidos. Revísalos antes de guardar.',...result.notices].map(translateMessage).join(' ');
     }
 
     voiceBtn?.addEventListener('click', () => {
@@ -759,9 +691,7 @@ for (const form of document.querySelectorAll('[data-mutation]')) {
     const labelKey = submit.dataset.i18n;
     const labelParams = submit.dataset.i18nParams;
     setText(submit, 'feedback.processing');
-    if (actionType !== 'eliminar') {
-      triggerSignature('progreso');
-    }
+    triggerSignature('progreso');
     try {
       if (document.documentElement.dataset.networkState === 'offline' || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
         if (actionType !== 'crear') throw new Error('Esta acci\u00f3n necesita conexi\u00f3n. Solo puedes crear movimientos nuevos sin red.');
@@ -779,11 +709,13 @@ for (const form of document.querySelectorAll('[data-mutation]')) {
       });
       const result = await response.json();
       if (response.ok) {
-        await clearDraftOffline();
-        if (actionType !== 'eliminar') {
-          triggerSignature('exito');
-        }
-        await new Promise((resolve) => window.setTimeout(resolve, 160));
+        // The server has committed. Optional local draft cleanup must never turn
+        // that success into a connection error or invite a duplicate submission.
+        if (actionType === 'crear') await clearDraftOffline().catch(() => {});
+        await finishSignature(actionType === 'eliminar' ? 'cancelacion' : 'exito', {
+          enableAudio: form.querySelector('[data-delete-audio]')?.checked ?? true,
+          enableHaptic: form.querySelector('[data-delete-haptic]')?.checked ?? true,
+        });
         window.location.assign(result.next);
         return;
       }

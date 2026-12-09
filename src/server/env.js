@@ -10,7 +10,7 @@ export function loadEnvironment() {
 
 export function googleClientId() {
   const configured = (loadEnvironment().GOOGLE_CLIENT_ID || '').trim();
-  return configured || DEFAULT_GOOGLE_CLIENT_ID;
+  return configured || (loadEnvironment().NODE_ENV==='production'?'':DEFAULT_GOOGLE_CLIENT_ID);
 }
 
 export function publicOrigin() {

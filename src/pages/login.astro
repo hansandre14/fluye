@@ -1,6 +1,11 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Brand from '../components/Brand.astro';
+import UiIcon from '../components/UiIcon.astro';
+import ProductIllustration from '../components/ProductIllustration.astro';
+import LanguageSelector from '../components/LanguageSelector.astro';
+import ContrastToggle from '../components/ContrastToggle.astro';
+import '../styles/visual-refresh.css';
 import { getLocale, createTranslator } from '../i18n/index.js';
 import { formatCurrency } from '../i18n/format.js';
 const t = createTranslator(getLocale(Astro));
@@ -14,30 +19,50 @@ const passwordReset = Astro.url.searchParams.get('clave') === 'actualizada';
 const statusKey = accountCreated ? 'auth.accountCreated' : passwordReset ? 'auth.passwordReset' : '';
 const statusMessage = statusKey ? t(statusKey) : '';
 ---
-<BaseLayout title={t('auth.title')} titleKey="auth.title">
-  <main id="main-content" tabindex="-1" class="access">
+<BaseLayout title={t('auth.title')} titleKey="auth.title" hidePublicHeader>
+  <header class="auth-preferences" aria-label="Preferencias de la página">
+    <LanguageSelector outlined id="login-language" /><ContrastToggle />
+    <button type="button" class="finance-pill" data-theme-toggle aria-pressed="false"><UiIcon name="moon" /><span data-theme-label data-i18n="layout.dark">{t('layout.dark')}</span></button>
+    <a class="finance-pill" href="/"><UiIcon name="arrow" />Volver al inicio</a>
+  </header>
+  <main id="main-content" tabindex="-1" class="access auth-redesign">
     <aside class="intro" aria-label={t('auth.know')} data-i18n-aria-label="auth.know">
-      <a class="back-nav-link" href="/">← Volver al inicio</a>
       <Brand />
       <div class="intro-copy">
         <h1 data-i18n="auth.introTitle">{t('auth.introTitle')}</h1>
         <p data-i18n="auth.introDescription">{t('auth.introDescription')}</p>
       </div>
-      <div class="daily-example" aria-label={t('auth.example', { available: formatCurrency(8700), limit: formatCurrency(15000) })} data-i18n-aria-label="auth.example" data-i18n-params={JSON.stringify({ available: formatCurrency(8700), limit: formatCurrency(15000) })}>
-        <span class="daily-label" data-i18n="auth.spendToday">{t('auth.spendToday')}</span>
-        <div class="daily-amount"><strong>{formatCurrency(8700)}</strong><span data-i18n="auth.dailyExample" data-i18n-params={JSON.stringify({ amount: formatCurrency(15000) })}>{t('auth.dailyExample', { amount: formatCurrency(15000) })}</span></div>
-        <div class="budget-bar" aria-hidden="true"><span></span></div>
-      </div>
-      <ul class="benefits">
-        <li data-i18n="auth.protected">{t('auth.protected')}</li>
-        <li data-i18n="auth.recordBenefit">{t('auth.recordBenefit')}</li>
-        <li data-i18n="auth.historyBenefit">{t('auth.historyBenefit')}</li>
+      <ul class="auth-benefits">
+        <li><span class="auth-benefit-icon"><UiIcon name="chart" /></span><div><strong data-i18n="auth.controlTitle">{t('auth.controlTitle')}</strong><span data-i18n="auth.recordBenefit">{t('auth.recordBenefit')}</span></div></li>
+        <li><span class="auth-benefit-icon"><UiIcon name="wallet" /></span><div><strong data-i18n="auth.dailyTitle">{t('auth.dailyTitle')}</strong><span data-i18n="auth.dailyDescription">{t('auth.dailyDescription')}</span></div></li>
+        <li><span class="auth-benefit-icon"><UiIcon name="filter" /></span><div><strong data-i18n="auth.historyTitle">{t('auth.historyTitle')}</strong><span data-i18n="auth.historyBenefit">{t('auth.historyBenefit')}</span></div></li>
       </ul>
+      <figure class="auth-device-art"><ProductIllustration /><figcaption data-i18n="auth.deviceDemo">{t('auth.deviceDemo')}</figcaption></figure>
     </aside>
     <section class="login-area" aria-labelledby="login-title">
       <div class="login-panel">
         <header class="login-heading"><h2 id="login-title" data-i18n="auth.signInHeading">{t('auth.signInHeading')}</h2><p data-i18n="auth.welcome">{t('auth.welcome')}</p></header>
 
+        <form id="login-form" action="/api/auth/login" method="post" novalidate>
+          <div class="field">
+            <label for="email" data-i18n="auth.email">{t('auth.email')}</label>
+            <div class="input-wrap auth-icon-input"><UiIcon name="mail" /><input id="email" name="email" type="email" placeholder={t('auth.emailPlaceholder')} data-i18n-placeholder="auth.emailPlaceholder" autocomplete="username" required maxlength="254" aria-describedby="email-feedback" /><span id="email-check" class="email-check" aria-hidden="true" hidden>✓</span></div>
+            <p id="email-feedback" class="field-feedback" hidden></p>
+          </div>
+          <div class="field password-field">
+            <label for="password" data-i18n="auth.password">{t('auth.password')}</label>
+            <div class="input-wrap auth-icon-input"><UiIcon name="lock" /><input id="password" name="password" type="password" placeholder={t('auth.passwordPlaceholder')} data-i18n-placeholder="auth.passwordPlaceholder" autocomplete="current-password" required maxlength="128" aria-describedby="password-feedback" /><button id="toggle-password" type="button" aria-controls="password" aria-pressed="false" data-i18n="auth.show">{t('auth.show')}</button></div>
+            <p id="password-feedback" class="field-feedback" hidden></p>
+          </div>
+          <div class="form-options">
+            <label class="remember"><input type="checkbox" name="remember" id="remember" /> <span data-i18n="auth.remember">{t('auth.remember')}</span></label>
+            <a class="text-button" href="/recuperar" data-i18n="auth.forgot">{t('auth.forgot')}</a>
+          </div>
+          <p id="login-status" class:list={['status-message', { 'status-success': statusMessage }]} role="status" aria-live="polite" hidden={!statusMessage} data-i18n={statusKey || undefined}>{statusMessage}</p>
+          <button id="submit-login" class="primary-button" type="submit"><span class="spinner" aria-hidden="true" hidden></span><span id="submit-label" data-i18n="auth.signIn">{t('auth.signIn')}</span></button>
+          <noscript><p data-i18n="auth.noScript">{t('auth.noScript')}</p></noscript>
+        </form>
+        <div class="auth-divider auth-login-divider"><span data-i18n="auth.continueWith">{t('auth.continueWith')}</span></div>
         <div class="social-auth-grid" aria-label="Acceso rápido con Google" data-google-client-id={googleClientId}>
           <button type="button" class="social-auth-btn social-google" data-open-oauth="google">
             <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
@@ -50,33 +75,12 @@ const statusMessage = statusKey ? t(statusKey) : '';
           </button>
         </div>
 
-        <div class="auth-divider" aria-hidden="true"><span>o ingresa con tu correo</span></div>
-
-        <form id="login-form" action="/api/auth/login" method="post" novalidate>
-          <div class="field">
-            <label for="email" data-i18n="auth.email">{t('auth.email')}</label>
-            <div class="input-wrap"><input id="email" name="email" type="email" placeholder={t('auth.emailPlaceholder')} data-i18n-placeholder="auth.emailPlaceholder" autocomplete="username" required maxlength="254" aria-describedby="email-feedback" /><span id="email-check" class="email-check" aria-hidden="true" hidden>✓</span></div>
-            <p id="email-feedback" class="field-feedback" hidden></p>
-          </div>
-          <div class="field password-field">
-            <label for="password" data-i18n="auth.password">{t('auth.password')}</label>
-            <div class="input-wrap"><input id="password" name="password" type="password" placeholder={t('auth.passwordPlaceholder')} data-i18n-placeholder="auth.passwordPlaceholder" autocomplete="current-password" required maxlength="128" aria-describedby="password-feedback" /><button id="toggle-password" type="button" aria-controls="password" aria-pressed="false" data-i18n="auth.show">{t('auth.show')}</button></div>
-            <p id="password-feedback" class="field-feedback" hidden></p>
-          </div>
-          <div class="form-options">
-            <label class="remember"><input type="checkbox" name="remember" id="remember" /> <span data-i18n="auth.remember">{t('auth.remember')}</span></label>
-            <a class="text-button" href="/recuperar" data-i18n="auth.forgot">{t('auth.forgot')}</a>
-          </div>
-          <p id="login-status" class:list={['status-message', { 'status-success': statusMessage }]} role="status" aria-live="polite" hidden={!statusMessage} data-i18n={statusKey || undefined}>{statusMessage}</p>
-          <button id="submit-login" class="primary-button" type="submit"><span class="spinner" aria-hidden="true" hidden></span><span id="submit-label" data-i18n="auth.signIn">{t('auth.signIn')}</span></button>
-          <noscript><p data-i18n="auth.noScript">{t('auth.noScript')}</p></noscript>
-        </form>
         <p class="signup"><span data-i18n="auth.noAccount">{t('auth.noAccount')}</span> <button type="button" class="text-button" data-open-setup data-i18n="auth.create">{t('auth.create')}</button></p>
       </div>
     </section>
   </main>
 
-  <dialog id="setup-dialog" aria-labelledby="setup-title">
+  <dialog class="auth-modal-redesign" id="setup-dialog" aria-labelledby="setup-title">
     <h2 id="setup-title" data-i18n="auth.create">{t('auth.create')}</h2>
     <p data-i18n="auth.setupDescription">{t('auth.setupDescription')}</p>
 

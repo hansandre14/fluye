@@ -1,4 +1,5 @@
-import { activeUser, getRecord, putSnapshot, enqueue, removePending, sync } from './lite-store.js';
+import {localize,localizeOfflineUI} from './locale.js';
+import { activeUser, getRecord, putSnapshot, enqueue, removePending, sync, offlineStatus, unlockOffline, lockUser } from './lite-store.js';
 
 const $ = (s) => document.querySelector(s);
 let userId = null;
@@ -287,7 +288,7 @@ function render() {
   topGroups.forEach((g, i) => {
     const li = document.createElement('li');
     li.className = 'envelope-' + i;
-    li.innerHTML = `<span class="envelope-dot" aria-hidden="true"></span><span>${g.category}</span><strong>${money(g.amount)}</strong>`;
+    li.innerHTML = `<span class="envelope-dot" aria-hidden="true"></span><span>${localize(g.category)}</span><strong>${money(g.amount)}</strong>`;
     envList.append(li);
   });
 
@@ -305,7 +306,7 @@ function render() {
   const kindFilter = $('#mov-kind-filter').value;
   const filtered = live.allMovements.filter((r) => {
     if (kindFilter !== 'all' && r.kind !== kindFilter) return false;
-    if (search && !`${r.concept} ${r.category} ${r.date}`.toLowerCase().includes(search)) return false;
+    if (search && !`${r.concept} ${localize(r.category)} ${r.date}`.toLowerCase().includes(search)) return false;
     return true;
   });
   $('#movements-count').textContent = `${filtered.length} ${filtered.length === 1 ? 'registro' : 'registros'}`;
@@ -325,7 +326,7 @@ function render() {
     const cls = b.limit > 0 && b.spent > b.limit ? 'danger' : bPct >= 85 ? 'warn' : '';
     li.innerHTML = `
       <div class="budget-head">
-        <span>${b.category}</span>
+        <span>${localize(b.category)}</span>
         <span>${money(b.spent)}${b.limit ? ` / ${money(b.limit)}` : ' (sin límite)'}</span>
       </div>
       ${b.limit ? `<div class="budget-track"><div class="budget-fill ${cls}" style="width:${bPct}%"></div></div>` : ''}
@@ -363,13 +364,15 @@ async function refresh() {
 }
 
 async function fetchSnapshotIfOnline() {
-  if (!navigator.onLine) return false;
+  if (!navigator.onLine || !userId || !(await offlineStatus(userId)).consent) return false;
+  try { await getRecord(userId); } catch { return false; }
   try {
     const res = await fetch('/api/offline', { cache: 'no-store', signal: AbortSignal.timeout(12000) });
     if (res.status === 403 && !record?.snapshot) {
       showStatus('Tienes activado "Ocultar montos" en tu cuenta. Muéstralos para descargar la copia local.', true);
       return false;
     }
+    if(res.status===401){await lockUser(userId);locked('Tu sesión terminó. La copia está bloqueada.');return false;}
     if (res.ok) {
       const snap = await res.json();
       if (!userId || snap.userId === userId) {
@@ -510,29 +513,10 @@ window.addEventListener('online', () => {
 });
 window.addEventListener('offline', render);
 
-// Bootstrap
-(async () => {
-  if ('serviceWorker' in navigator && window.isSecureContext) {
-    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {});
-  }
-  try {
-    userId = await activeUser();
-    if (userId) {
-      await refresh();
-    }
-    if (navigator.onLine) {
-      await fetchSnapshotIfOnline();
-    }
-    if (record?.snapshot) {
-      categories();
-      $('#entry [name=date]').value = today();
-      $('#entry [name=date]').max = today();
-      $('#entry-account').value = account;
-      switchView(currentView);
-    } else if (!userId) {
-      render();
-    }
-  } catch {
-    showStatus('El navegador bloqueó el almacenamiento local. Habilita cookies/datos del sitio para usar el modo sin conexión.');
-  }
-})();
+// Decryption requires local consent and a key held only in memory.
+function locked(message){if(record){record=null;location.reload();return;}record=null;$('#app').hidden=true;$('#offline-greeting').textContent='Copia privada';$('#identity').textContent='Copia bloqueada';$('#offline-unlock').hidden=false;showStatus(message||'Introduce tu clave local para continuar.');}
+$('#offline-unlock-form').addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget;if(!form.reportValidity())return;const button=form.querySelector('button'),error=$('#offline-unlock-error');button.disabled=true;error.hidden=true;try{await unlockOffline(userId,form.elements.password.value);form.reset();$('#offline-unlock').hidden=true;await refresh();categories();$('#entry [name=date]').value=today();$('#entry [name=date]').max=today();switchView(currentView);}catch(e){error.textContent=e.message;error.hidden=false;}finally{button.disabled=false;}});
+setInterval(async()=>{if(!userId||!record)return;try{await getRecord(userId);}catch(error){locked(error.message);}},5000);
+(async()=>{if('serviceWorker'in navigator&&window.isSecureContext)navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>{});try{userId=await activeUser();if(!userId){render();showStatus('Autoriza y prepara una copia desde Configuración con conexión.');return;}await refresh();if(navigator.onLine)await fetchSnapshotIfOnline();if(record?.snapshot){categories();$('#entry [name=date]').value=today();$('#entry [name=date]').max=today();$('#entry-account').value=account;switchView(currentView);}}catch(error){locked(error.message);}})();
+
+let localeRefresh=false;new MutationObserver(()=>{if(localeRefresh)return;localeRefresh=true;queueMicrotask(()=>{localeRefresh=false;localizeOfflineUI();});}).observe(document.body,{childList:true,characterData:true,subtree:true});localizeOfflineUI();

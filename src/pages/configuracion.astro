@@ -1,11 +1,17 @@
 ---
+import FeedbackPreferences from '../components/FeedbackPreferences.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Brand from '../components/Brand.astro';
 import LanguageSelector from '../components/LanguageSelector.astro';
 import FinanceLayout from '../layouts/FinanceLayout.astro';
 import ContrastToggle from '../components/ContrastToggle.astro';
 import PwaInstall from '../components/PwaInstall.astro';
+import OfflinePrivacy from '../components/OfflinePrivacy.astro';
+import UiIcon from '../components/UiIcon.astro';
+import '../styles/visual-refresh.css';
 import { currentUser } from '../server/auth.js';
+import { googleClientId } from '../server/env.js';
+import { verifiedEmail } from '../server/account-security.js';
 import { getProfile } from '../server/profile.js';
 import { one } from '../server/database.js';
 import { accountFrom } from '../lib/finance.js';
@@ -27,15 +33,18 @@ const activeSessions = Number(sessionRow?.count || 1);
 const initials = user.name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
 const returnTo = '/configuracion?cuenta=' + account;
 const tabs = isAdmin
-  ? [['profile', 'Perfil'], ['security', 'Seguridad']]
+  ? [['profile', 'ui.text_00d551e63dd5'], ['security', 'ui.text_b64167f58e1c']]
   : [
-      ['profile', 'Perfil'],
-      ['account', 'Cuenta'],
-      ['notifications', 'Notificaciones'],
-      ['security', 'Seguridad'],
-      ['currency', 'Moneda y formato'],
-      ['data', 'Datos y privacidad'],
+      ['profile', 'ui.text_00d551e63dd5'],
+      ['account', 'movement.account'],
+      ['notifications', 'ui.text_80dade6fab6f'],
+      ['security', 'ui.text_b64167f58e1c'],
+      ['currency', 'ui.text_f9acbc4d745b'],
+      ['data', 'ui.text_5354abf442c2'],
     ];
+import UiText from '../components/UiText.astro';
+import {getLocale as _uiLocale,createTranslator as _uiTranslator} from '../i18n/index.js';
+const _ui=_uiTranslator(_uiLocale(Astro));
 ---
 {isAdmin ? (
   <BaseLayout title="Mi cuenta | Fluye" description="Perfil y seguridad de la cuenta de administración" hidePublicHeader>
@@ -43,286 +52,286 @@ const tabs = isAdmin
       <header class="admin-topbar">
         <div class="admin-brand-group">
           <Brand />
-          <a class="back-nav-link" href="/admin">← Volver al Panel de Administración</a>
+          <a class="back-nav-link" href="/admin"><UiText k="ui.text_50eb5827939a" /></a>
         </div>
         <div class="finance-controls">
-          <LanguageSelector />
+          <LanguageSelector outlined />
           <button type="button" class="finance-pill theme-toggle-pill" data-theme-toggle aria-pressed="false">
-            <span data-theme-icon>🌙</span> <span data-theme-label>Oscuro</span>
+            <UiIcon name="moon" /> <span data-theme-label><UiText k="layout.dark" /></span>
           </button>
           <form method="post" action="/api/auth/logout">
-            <button type="submit" class="finance-pill admin-logout-btn">Cerrar sesión</button>
+            <button type="submit" class="finance-pill admin-logout-btn"><UiText k="admin.logout" /></button>
           </form>
         </div>
       </header>
 
       <div class="admin-title-block">
-        <h1>Mi cuenta de administración</h1>
-        <p>Actualiza tus datos personales, apariencia y contraseña de acceso.</p>
+        <h1><UiText k="ui.text_56f402e9086a" /></h1>
+        <p><UiText k="ui.text_ef696e5492b3" /></p>
       </div>
 
       <div class="settings-grid">
         <aside class="settings-sidebar">
-          <nav class="finance-card" aria-label="Secciones de configuración">
+          <nav class="finance-card" role="tablist" aria-orientation="vertical" aria-label={_ui('ui.text_c2e2b8239ac8')} data-i18n-aria-label="ui.text_c2e2b8239ac8">
             {tabs.map(([key, label]) => (
-              <button type="button" data-settings-tab={key} aria-pressed={String(key === 'profile')}>{label}</button>
+              <button type="button" data-settings-tab={key} id={'settings-tab-'+key} role="tab" aria-controls={'settings-panel-'+key} aria-selected={String(key==='profile')} tabindex={key==='profile'?0:-1} aria-pressed={String(key === 'profile')}><UiIcon name={({profile:"user",account:"wallet",notifications:"bell",security:"shield",currency:"coins",data:"lock"})[key]} /><UiText k={label} /></button>
             ))}
           </nav>
           <form action="/api/auth/logout" method="post" class="settings-logout">
-            <button type="submit" class="finance-pill">Salir de mi cuenta</button>
+            <button type="submit" class="finance-pill"><UiText k="ui.text_274f42cccb1f" /></button>
           </form>
         </aside>
 
         <div class="finance-card settings-content">
-          <section data-settings-section="profile">
-            <h2>Perfil</h2>
+          <section data-settings-section="profile" role="tabpanel" id="settings-panel-profile" aria-labelledby="settings-tab-profile">
+            <h2 class="settings-section-heading"><UiIcon name="user" /><UiText k="ui.text_00d551e63dd5" /></h2><p class="settings-section-intro"><UiText k="ui.text_36281d84457d" /></p>
             <form action="/api/perfil" method="post" data-profile-form>
               <input type="hidden" name="version" value={profile.updated_at} />
               <input type="hidden" name="photo" value={profile.photo || ''} />
-              <div class="settings-user">
+              <div class="settings-profile-overview"><div class="settings-user">
                 <span class="settings-avatar" data-avatar-preview>{profile.photo ? <img src={profile.photo} alt="Foto de perfil" /> : initials}</span>
                 <div>
                   <strong>{user.name}</strong>
                   <small>Cuenta de Administración · {user.email}</small>
                 </div>
                 <label class="finance-pill settings-photo-button">
-                  Cambiar foto
+                  <UiIcon name="camera" /> Cambiar foto
                   <input type="file" accept="image/png,image/jpeg,image/webp" data-photo-input class="visually-hidden" />
                 </label>
               </div>
               <div class="settings-fields">
-                <label class="finance-field"><span>Nombre</span><input name="first_name" value={profile.first_name} required minlength="2" maxlength="80" autocomplete="given-name" /></label>
-                <label class="finance-field"><span>Apellidos</span><input name="last_name" value={profile.last_name} maxlength="80" autocomplete="family-name" /></label>
-                <label class="finance-field"><span>Correo electrónico</span><input type="email" value={user.email} readonly autocomplete="email" /></label>
-                <label class="finance-field"><span>Teléfono</span><input name="phone" value={profile.phone} type="tel" maxlength="30" autocomplete="tel" placeholder="+51 999 999 999" /></label>
-              </div>
-              <h2 class="settings-preferences-title">Preferencias</h2>
+                <label class="finance-field"><span><UiText k="ui.text_562bb15757a8" /></span><input name="first_name" value={profile.first_name} required minlength="2" maxlength="80" autocomplete="given-name" /></label>
+                <label class="finance-field"><span><UiText k="ui.text_180be95ad7dd" /></span><input name="last_name" value={profile.last_name} maxlength="80" autocomplete="family-name" /></label>
+                <label class="finance-field"><span><UiText k="auth.email" /></span><input type="email" value={user.email} readonly autocomplete="email" /></label>
+                <label class="finance-field"><span><UiText k="ui.text_f1186abd0b8b" /></span><input name="phone" value={profile.phone} type="tel" maxlength="30" autocomplete="tel" placeholder="+51 999 999 999" /></label>
+              </div></div>
+              <h2 class="settings-preferences-title settings-section-heading"><UiIcon name="settings" /><UiText k="ui.text_5678a7dd3fa7" /></h2><p class="settings-section-intro"><UiText k="ui.text_0621995dbe04" /></p>
               <div class="settings-preferences">
                 <label class="finance-field">
-                  <span>Tema</span>
+                  <span class="settings-preference-label"><UiIcon name="moon" size={20} /><UiText k="ui.text_d5df3708bc68" /></span>
                   <select name="theme" data-settings-theme>
-                    <option value="light" selected={profile.theme === 'light'}>Claro</option>
-                    <option value="dark" selected={profile.theme === 'dark'}>Oscuro</option>
+                    <option value="light" selected={profile.theme === 'light'} data-i18n="layout.light">{_ui('layout.light')}</option>
+                    <option value="dark" selected={profile.theme === 'dark'} data-i18n="layout.dark">{_ui('layout.dark')}</option>
                   </select>
                 </label>
                 <label class="finance-field">
-                  <span>Idioma</span>
+                  <span class="settings-preference-label"><UiIcon name="globe" size={20} /><UiText k="language.label" /></span>
                   <select name="locale">
-                    <option value="es" selected={profile.locale === 'es'}>Español (Perú)</option>
-                    <option value="qu" selected={profile.locale === 'qu'}>Quechua · Qheswa</option>
+                    <option value="es" selected={profile.locale === 'es'} data-i18n="ui.text_1bf834ae74da">{_ui('ui.text_1bf834ae74da')}</option>
+                    <option value="qu" selected={profile.locale === 'qu'} data-i18n="ui.text_ccdec39621e6">{_ui('ui.text_ccdec39621e6')}</option>
                   </select>
                 </label>
                 <div class="settings-readonly-box">
-                  <span>Rol de cuenta</span>
-                  <strong>🛡️ Administrador único</strong>
+                  <span class="settings-preference-label"><UiIcon name="shield" size={20} /><UiText k="ui.text_779184405755" /></span>
+                  <strong><UiText k="ui.text_3f8342716139" /></strong>
                 </div>
               </div>
               <div class="settings-extra-controls">
-                <button type="button" class="finance-pill" data-audio-toggle aria-pressed="true" aria-label="Activar o desactivar sonido"><span data-audio-icon aria-hidden="true">🔊</span><span data-audio-label>Sonido</span></button>
+                <button type="button" class="finance-pill" data-audio-toggle aria-pressed="true" aria-label="Activar o desactivar sonido"><UiIcon name="volume" /><span data-audio-label><UiText k="movement.sound" /></span></button><FeedbackPreferences />
                 <ContrastToggle />
               </div>
               <p role="alert" data-profile-error class="finance-error" hidden></p>
               <footer class="settings-actions">
-                <button class="primary-button" type="submit">Guardar cambios</button>
-                <button class="finance-pill" type="button" data-discard-profile>Descartar</button>
-                <span role="status" data-profile-status>Sin cambios pendientes</span>
+                <button class="primary-button" type="submit"><UiText k="movement.saveChanges" /></button>
+                <button class="finance-pill" type="button" data-discard-profile><UiText k="ui.text_1a878a55c594" /></button>
+                <span role="status" data-profile-status><UiText k="ui.text_ef6e9d7e5efb" /></span>
               </footer>
             </form>
           </section>
 
-          <section data-settings-section="security" hidden>
-            <h2>Seguridad de la cuenta</h2>
-            <p>Sesiones abiertas actualmente: <strong>{activeSessions}</strong></p>
+          <section data-settings-section="security" role="tabpanel" id="settings-panel-security" aria-labelledby="settings-tab-security" hidden>
+            <h2 class="settings-section-heading"><UiIcon name="shield" /><UiText k="ui.text_84333a19855a" /></h2><div class="settings-panel-box" data-google-client-id={googleClientId()}><strong><UiText k="ui.text_00629fe73759" /></strong><p>{verifiedEmail(user)?_ui('ui.text_53344530cacf'):_ui('ui.text_b421fda3c41b')}</p>{!verifiedEmail(user)&&<a class="finance-pill" href="/verificar-correo"><UiText k="ui.text_c08da993671c" /></a>}<button type="button" class="finance-pill" data-open-oauth="google" data-link-google="1"><UiText k="ui.text_3afa99d090e4" /></button><p role="status" data-google-status hidden></p></div>
+            <p><UiText k="ui.text_6057514f854d" /> <strong>{activeSessions}</strong></p>
             <form class="settings-security-form" data-security-password-form>
               <input type="hidden" name="action" value="change-password" />
               <div class="settings-fields">
-                <label class="finance-field"><span>Contraseña actual</span><input type="password" name="currentPassword" required autocomplete="current-password" /></label>
-                <label class="finance-field"><span>Nueva contraseña</span><input type="password" name="newPassword" required minlength="8" maxlength="128" autocomplete="new-password" /></label>
-                <label class="finance-field"><span>Confirmar nueva contraseña</span><input type="password" name="confirmPassword" required minlength="8" maxlength="128" autocomplete="new-password" /></label>
+                <label class="finance-field"><span><UiText k="ui.text_14a433147337" /></span><input type="password" name="currentPassword" required autocomplete="current-password" /></label>
+                <label class="finance-field"><span><UiText k="recovery.passwordStep" /></span><input type="password" name="newPassword" required minlength="10" maxlength="128" autocomplete="new-password" /></label>
+                <label class="finance-field"><span><UiText k="ui.text_859166475553" /></span><input type="password" name="confirmPassword" required minlength="10" maxlength="128" autocomplete="new-password" /></label>
               </div>
               <p role="alert" data-security-error class="finance-error" hidden></p>
               <p role="status" data-security-status class="settings-ok-msg" hidden></p>
               <div class="settings-inline-actions">
-                <button type="submit" class="primary-button">Actualizar contraseña</button>
-                <button type="button" class="finance-pill" data-close-other-sessions>Cerrar sesiones en otros dispositivos</button>
-                <a class="finance-pill" href="/recuperar">Recuperar contraseña</a>
+                <button type="submit" class="primary-button"><UiText k="ui.text_1cbe240be93c" /></button>
+                <button type="button" class="finance-pill" data-close-other-sessions><UiText k="ui.text_689360c7ae21" /></button>
+                <a class="finance-pill" href="/recuperar"><UiText k="ui.text_312815f287c3" /></a>
               </div>
             </form>
           </section>
         </div>
       </div>
-      <script>import '../scripts/settings.js';</script>
+      <script>import '../scripts/settings.js'; import '../scripts/setup.js';</script>
     </div>
   </BaseLayout>
 ) : (
-  <FinanceLayout title="Configuración" subtitle="Tu perfil, preferencias y datos" {user} {account} {hidden} page="/configuracion" {returnTo}>
+  <FinanceLayout title={_ui('ui.text_bb507137e363')} titleKey="ui.text_bb507137e363" subtitle={_ui('ui.text_93e8a0676e4d')} subtitleKey="ui.text_93e8a0676e4d" {user} {account} {hidden} page="/configuracion" {returnTo}>
     <div class="settings-grid">
       <aside class="settings-sidebar">
-        <nav class="finance-card" aria-label="Secciones de configuración">
+        <nav class="finance-card" role="tablist" aria-orientation="vertical" aria-label={_ui('ui.text_c2e2b8239ac8')} data-i18n-aria-label="ui.text_c2e2b8239ac8">
           {tabs.map(([key, label]) => (
-            <button type="button" data-settings-tab={key} aria-pressed={String(key === 'profile')}>{label}</button>
+            <button type="button" data-settings-tab={key} id={'settings-tab-'+key} role="tab" aria-controls={'settings-panel-'+key} aria-selected={String(key==='profile')} tabindex={key==='profile'?0:-1} aria-pressed={String(key === 'profile')}><UiIcon name={({profile:"user",account:"wallet",notifications:"bell",security:"shield",currency:"coins",data:"lock"})[key]} /><UiText k={label} /></button>
           ))}
         </nav>
         <form action="/api/auth/logout" method="post" class="settings-logout">
-          <button type="submit" class="finance-pill">Salir de mi cuenta</button>
+          <button type="submit" class="finance-pill"><UiText k="ui.text_274f42cccb1f" /></button>
           <p role="status" data-settings-session-status></p>
         </form>
         <article class="finance-card settings-export">
-          <h3>Exportar tus datos</h3>
-          <p>Descarga tus movimientos en CSV para abrirlos en Excel al instante.</p>
-          <a class="finance-pill" href={'/api/movimientos/exportar?cuenta=' + account}>Descargar CSV ahora</a>
+          <h3><UiIcon name="download" /><UiText k="ui.text_fbea11252795" /></h3>
+          <p><UiText k="ui.text_3aec2d363d1d" /></p>
+          <a class="finance-pill" href={'/api/movimientos/exportar?cuenta=' + account}><UiText k="ui.text_58e9d2b70282" /></a>
         </article>
       </aside>
 
       <div class="finance-card settings-content">
-        <section data-settings-section="profile">
-          <h2>Perfil</h2>
+        <section data-settings-section="profile" role="tabpanel" id="settings-panel-profile" aria-labelledby="settings-tab-profile">
+          <h2 class="settings-section-heading"><UiIcon name="user" /><UiText k="ui.text_00d551e63dd5" /></h2><p class="settings-section-intro"><UiText k="ui.text_36281d84457d" /></p>
           <form action="/api/perfil" method="post" data-profile-form>
             <input type="hidden" name="version" value={profile.updated_at} />
             <input type="hidden" name="photo" value={profile.photo || ''} />
-            <div class="settings-user">
+            <div class="settings-profile-overview"><div class="settings-user">
               <span class="settings-avatar" data-avatar-preview>{profile.photo ? <img src={profile.photo} alt="Foto de perfil" /> : initials}</span>
               <div>
                 <strong>{user.name}</strong>
                 <small>Cuenta {account === 'personal' ? 'Personal' : 'Profesional'} · {user.email}</small>
               </div>
               <label class="finance-pill settings-photo-button">
-                Cambiar foto
+                <UiIcon name="camera" /> Cambiar foto
                 <input type="file" accept="image/png,image/jpeg,image/webp" data-photo-input class="visually-hidden" />
               </label>
             </div>
             <div class="settings-fields">
-              <label class="finance-field"><span>Nombre</span><input name="first_name" value={profile.first_name} required minlength="2" maxlength="80" autocomplete="given-name" /></label>
-              <label class="finance-field"><span>Apellidos</span><input name="last_name" value={profile.last_name} maxlength="80" autocomplete="family-name" /></label>
-              <label class="finance-field"><span>Correo electrónico</span><input type="email" value={user.email} readonly aria-describedby="settings-email-help" autocomplete="email" /></label>
-              <label class="finance-field"><span>Teléfono</span><input name="phone" value={profile.phone} type="tel" maxlength="30" autocomplete="tel" placeholder="+51 999 999 999" /></label>
-            </div>
-            <small id="settings-email-help" class="settings-help">El correo identifica tu cuenta y no se cambia desde este formulario.</small>
+              <label class="finance-field"><span><UiText k="ui.text_562bb15757a8" /></span><input name="first_name" value={profile.first_name} required minlength="2" maxlength="80" autocomplete="given-name" /></label>
+              <label class="finance-field"><span><UiText k="ui.text_180be95ad7dd" /></span><input name="last_name" value={profile.last_name} maxlength="80" autocomplete="family-name" /></label>
+              <label class="finance-field"><span><UiText k="auth.email" /></span><input type="email" value={user.email} readonly aria-describedby="settings-email-help" autocomplete="email" /></label>
+              <label class="finance-field"><span><UiText k="ui.text_f1186abd0b8b" /></span><input name="phone" value={profile.phone} type="tel" maxlength="30" autocomplete="tel" placeholder="+51 999 999 999" /></label>
+            </div></div>
+            <small id="settings-email-help" class="settings-help"><UiText k="ui.text_7dc765dfa0c5" /></small>
 
-            <h2 class="settings-preferences-title">Preferencias</h2>
+            <h2 class="settings-preferences-title settings-section-heading"><UiIcon name="settings" /><UiText k="ui.text_5678a7dd3fa7" /></h2><p class="settings-section-intro"><UiText k="ui.text_0621995dbe04" /></p>
             <div class="settings-preferences">
               <label class="finance-field">
-                <span>Tema</span>
+                <span class="settings-preference-label"><UiIcon name="moon" size={20} /><UiText k="ui.text_d5df3708bc68" /></span>
                 <select name="theme" data-settings-theme>
-                  <option value="light" selected={profile.theme === 'light'}>Claro</option>
-                  <option value="dark" selected={profile.theme === 'dark'}>Oscuro</option>
+                  <option value="light" selected={profile.theme === 'light'} data-i18n="layout.light">{_ui('layout.light')}</option>
+                  <option value="dark" selected={profile.theme === 'dark'} data-i18n="layout.dark">{_ui('layout.dark')}</option>
                 </select>
-                <small>El tema se aplica al instante.</small>
+                <small><UiText k="ui.text_c4b12e6f356a" /></small>
               </label>
               <label class="finance-field">
-                <span>Idioma</span>
+                <span class="settings-preference-label"><UiIcon name="globe" size={20} /><UiText k="language.label" /></span>
                 <select name="locale">
-                  <option value="es" selected={profile.locale === 'es'}>Español (Perú)</option>
-                  <option value="qu" selected={profile.locale === 'qu'}>Quechua · Qheswa</option>
+                  <option value="es" selected={profile.locale === 'es'} data-i18n="ui.text_1bf834ae74da">{_ui('ui.text_1bf834ae74da')}</option>
+                  <option value="qu" selected={profile.locale === 'qu'} data-i18n="ui.text_ccdec39621e6">{_ui('ui.text_ccdec39621e6')}</option>
                 </select>
               </label>
               <div class="settings-readonly-box">
-                <span>Moneda base</span>
-                <strong>Sol peruano (S/ PEN)</strong>
+                <span class="settings-preference-label"><UiIcon name="coins" size={20} /><UiText k="ui.text_60082585a34f" /></span>
+                <strong><UiText k="ui.text_f1c9068edc8e" /></strong>
               </div>
             </div>
 
             <div class="settings-extra-controls">
-              <button type="button" class="finance-pill" data-audio-toggle aria-pressed="true" aria-label="Activar o desactivar sonido"><span data-audio-icon aria-hidden="true">🔊</span><span data-audio-label>Sonido</span></button>
+              <button type="button" class="finance-pill" data-audio-toggle aria-pressed="true" aria-label="Activar o desactivar sonido"><UiIcon name="volume" /><span data-audio-label><UiText k="movement.sound" /></span></button><FeedbackPreferences />
               <ContrastToggle />
             </div>
 
             <label class="settings-switch-row">
-              <span>Alertas cuando un presupuesto supere el 85 %</span>
+              <span><UiText k="ui.text_1ec688c0ebae" /></span>
               <input type="checkbox" role="switch" name="budget_alerts" value="1" checked={Boolean(profile.budget_alerts)} />
             </label>
 
             <p role="alert" data-profile-error class="finance-error" hidden></p>
             <footer class="settings-actions">
-              <button class="primary-button" type="submit">Guardar cambios</button>
-              <button class="finance-pill" type="button" data-discard-profile>Descartar</button>
-              <span role="status" data-profile-status>Sin cambios pendientes</span>
+              <button class="primary-button" type="submit"><UiText k="movement.saveChanges" /></button>
+              <button class="finance-pill" type="button" data-discard-profile><UiText k="ui.text_1a878a55c594" /></button>
+              <span role="status" data-profile-status><UiText k="ui.text_ef6e9d7e5efb" /></span>
             </footer>
           </form>
         </section>
 
-        <section data-settings-section="account" hidden>
-          <h2>Cuenta</h2>
-          <p>Tu cuenta está asociada a <strong>{user.email}</strong> y tiene <strong>{activeSessions}</strong> {activeSessions === 1 ? 'sesión abierta' : 'sesiones abiertas'} en este momento.</p>
-          <p>Fluye separa tus finanzas en dos espacios independientes: <strong>Personal</strong> (día a día) y <strong>Profesional</strong> (negocio o trabajo).</p>
+        <section data-settings-section="account" role="tabpanel" id="settings-panel-account" aria-labelledby="settings-tab-account" hidden>
+          <h2 class="settings-section-heading"><UiIcon name="wallet" /><UiText k="movement.account" /></h2>
+          <p><UiText k="ui.text_3f6ff3fed294" /> <strong>{user.email}</strong> <UiText k="ui.text_ba5b733e60a6" /> <strong>{activeSessions}</strong> {activeSessions === 1 ? 'sesión abierta' : 'sesiones abiertas'} en este momento.</p>
+          <p><UiText k="ui.text_b180ba9378c8" /> <strong><UiText k="accounts.personal" /></strong> <UiText k="ui.text_ae2e327ae43b" /> <strong><UiText k="accounts.profesional" /></strong> <UiText k="ui.text_20065a586cb2" /></p>
           <div class="settings-inline-actions">
-            <a class="primary-button" href="/dashboard?cuenta=personal">Ir a Cuenta Personal</a>
-            <a class="finance-pill" href="/dashboard?cuenta=profesional">Ir a Cuenta Profesional</a>
+            <a class="primary-button" href="/dashboard?cuenta=personal"><UiText k="ui.text_72ccd9ed9d7a" /></a>
+            <a class="finance-pill" href="/dashboard?cuenta=profesional"><UiText k="ui.text_899cea354ba5" /></a>
           </div>
         </section>
 
-        <section data-settings-section="notifications" hidden>
-          <h2>Notificaciones y resúmenes</h2>
-          <p>Cuando un presupuesto por categoría alcanza el 85 % de su límite mensual, Fluye te muestra una alerta visual en la sección de Presupuestos (puedes activarlo o desactivarlo en Perfil).</p>
+        <section data-settings-section="notifications" role="tabpanel" id="settings-panel-notifications" aria-labelledby="settings-tab-notifications" hidden>
+          <h2 class="settings-section-heading"><UiIcon name="bell" /><UiText k="ui.text_3551ca334799" /></h2>
+          <p><UiText k="ui.text_caf51ece04cf" /></p>
           <div class="settings-panel-box">
-            <strong>Resumen financiero por correo</strong>
-            <p>Recibe al instante un resumen con el saldo, ingresos y gastos actuales de tus cuentas Personal y Profesional en <strong>{user.email}</strong>.</p>
+            <strong><UiText k="ui.text_4d7ecf4d3e35" /></strong>
+            <p><UiText k="ui.text_84813dc65ac9" /> <strong>{user.email}</strong>.</p>
             <div class="settings-inline-actions">
-              <button type="button" class="primary-button" data-send-summary>✉️ Enviar resumen ahora a mi correo</button>
-              <a class="finance-pill" href={'/presupuestos?cuenta=' + account}>Revisar presupuestos</a>
+              <button type="button" class="primary-button" data-send-summary><UiIcon name="mail" /> <UiText k="ui.text_6e72aa0b0dfc" /></button>
+              <a class="finance-pill" href={'/presupuestos?cuenta=' + account}><UiText k="ui.text_a781e13c64b2" /></a>
             </div>
             <p role="status" data-summary-status class="settings-ok-msg" hidden></p>
             <p role="alert" data-summary-error class="finance-error" hidden></p>
           </div>
         </section>
 
-        <section data-settings-section="security" hidden>
-          <h2>Seguridad</h2>
-          <p>Cambia tu contraseña cuando lo necesites o cierra las sesiones que hayas dejado abiertas en otros dispositivos.</p>
+        <section data-settings-section="security" role="tabpanel" id="settings-panel-security" aria-labelledby="settings-tab-security" hidden>
+          <h2 class="settings-section-heading"><UiIcon name="shield" /><UiText k="ui.text_b64167f58e1c" /></h2><div class="settings-panel-box" data-google-client-id={googleClientId()}><strong><UiText k="ui.text_00629fe73759" /></strong><p>{verifiedEmail(user)?_ui('ui.text_53344530cacf'):_ui('ui.text_b421fda3c41b')}</p>{!verifiedEmail(user)&&<a class="finance-pill" href="/verificar-correo"><UiText k="ui.text_c08da993671c" /></a>}<button type="button" class="finance-pill" data-open-oauth="google" data-link-google="1"><UiText k="ui.text_3afa99d090e4" /></button><p role="status" data-google-status hidden></p></div>
+          <p><UiText k="ui.text_5ae7997cd7ba" /></p>
           <form class="settings-security-form" data-security-password-form>
             <input type="hidden" name="action" value="change-password" />
             <div class="settings-fields">
-              <label class="finance-field"><span>Contraseña actual</span><input type="password" name="currentPassword" required autocomplete="current-password" /></label>
-              <label class="finance-field"><span>Nueva contraseña</span><input type="password" name="newPassword" required minlength="8" maxlength="128" autocomplete="new-password" /></label>
-              <label class="finance-field"><span>Confirmar nueva contraseña</span><input type="password" name="confirmPassword" required minlength="8" maxlength="128" autocomplete="new-password" /></label>
+              <label class="finance-field"><span><UiText k="ui.text_14a433147337" /></span><input type="password" name="currentPassword" required autocomplete="current-password" /></label>
+              <label class="finance-field"><span><UiText k="recovery.passwordStep" /></span><input type="password" name="newPassword" required minlength="10" maxlength="128" autocomplete="new-password" /></label>
+              <label class="finance-field"><span><UiText k="ui.text_859166475553" /></span><input type="password" name="confirmPassword" required minlength="10" maxlength="128" autocomplete="new-password" /></label>
             </div>
             <p role="alert" data-security-error class="finance-error" hidden></p>
             <p role="status" data-security-status class="settings-ok-msg" hidden></p>
             <div class="settings-inline-actions">
-              <button type="submit" class="primary-button">Actualizar contraseña</button>
-              <button type="button" class="finance-pill" data-close-other-sessions>Cerrar sesiones en otros dispositivos</button>
-              <a class="finance-pill" href="/recuperar">Recuperar contraseña</a>
+              <button type="submit" class="primary-button"><UiText k="ui.text_1cbe240be93c" /></button>
+              <button type="button" class="finance-pill" data-close-other-sessions><UiText k="ui.text_689360c7ae21" /></button>
+              <a class="finance-pill" href="/recuperar"><UiText k="ui.text_312815f287c3" /></a>
             </div>
           </form>
         </section>
 
-        <section data-settings-section="currency" hidden>
-          <h2>Moneda y formato</h2>
-          <p>Fluye trabaja con <strong>Sol peruano (S/ PEN)</strong>, formato de fecha <strong>DD/MM/AAAA</strong> y horario oficial de <strong>Lima, Perú</strong>.</p>
+        <section data-settings-section="currency" role="tabpanel" id="settings-panel-currency" aria-labelledby="settings-tab-currency" hidden>
+          <h2 class="settings-section-heading"><UiIcon name="coins" /><UiText k="ui.text_f9acbc4d745b" /></h2>
+          <p><UiText k="ui.text_7b8641823a88" /> <strong><UiText k="ui.text_f1c9068edc8e" /></strong><UiText k="ui.text_a339603b3d4b" /> <strong><UiText k="ui.text_31da44bb6e96" /></strong> <UiText k="ui.text_ea1c34a61d79" /> <strong><UiText k="ui.text_4fe8245f0102" /></strong>.</p>
           <div class="settings-panel-box">
             <div class="settings-currency-preview">
-              <span>Vista previa en pantalla</span>
+              <span><UiText k="ui.text_2f31d78254fa" /></span><small><UiText k="ui.text_1a8559e7f317" /></small>
               <strong data-currency-preview data-hidden={hidden ? '1' : '0'}>{hidden ? 'S/ •••••' : 'S/ 1,250.00'}</strong>
             </div>
             <div class="settings-inline-actions">
               <button type="button" class="finance-pill" data-settings-privacy-toggle data-hidden={hidden ? '1' : '0'}>
-                {hidden ? '👁️ Mostrar montos en pantalla' : '🙈 Ocultar montos en pantalla'}
+                {hidden ? 'Mostrar montos en pantalla' : 'Ocultar montos en pantalla'}
               </button>
             </div>
           </div>
         </section>
 
-        <section data-settings-section="data" hidden>
-          <h2>Datos y privacidad</h2>
-          <p>Descarga tus registros en cualquier momento o actualiza tu copia sin conexión para seguir consultando y anotando gastos sin internet.</p>
-          <div class="settings-inline-actions">
-            <a class="finance-pill" href="/api/movimientos/exportar?cuenta=personal">📥 CSV Personal</a>
-            <a class="finance-pill" href="/api/movimientos/exportar?cuenta=profesional">📥 CSV Profesional</a>
-            <a class="finance-pill" href={'/api/movimientos/exportar?cuenta=' + account + '&formato=excel'}>📊 Exportar Excel (.xls)</a>
+        <section data-settings-section="data" role="tabpanel" id="settings-panel-data" aria-labelledby="settings-tab-data" hidden><OfflinePrivacy />
+          <h2 class="settings-section-heading"><UiIcon name="lock" /><UiText k="ui.text_5354abf442c2" /></h2>
+          <p><UiText k="ui.text_ed0de364dd3a" /></p>
+          <div class="settings-inline-actions settings-downloads">
+            <a class="finance-pill" href="/api/movimientos/exportar?cuenta=personal"><UiIcon name="download" /> <UiText k="ui.text_5e46a4df8cb1" /></a>
+            <a class="finance-pill" href="/api/movimientos/exportar?cuenta=profesional"><UiIcon name="download" /> <UiText k="ui.text_b9f3043011a5" /></a>
+            <a class="finance-pill" href={'/api/movimientos/exportar?cuenta=' + account + '&formato=excel'}><UiIcon name="download" /> <UiText k="ui.text_6d87c0a2c3de" /></a>
           </div>
           <div class="offline-prepare">
-            <button type="button" class="finance-pill" data-prepare-offline>Actualizar copia sin conexión</button>
-            <a class="finance-pill" href="/offline.html">Abrir modo sin conexión</a>
+            <button type="button" class="finance-pill" data-prepare-offline><UiText k="ui.text_fa710e74fb03" /></button>
+            <a class="finance-pill" href="/offline.html"><UiText k="ui.text_d138870f7ad5" /></a>
             <span role="status" data-offline-prepare-status></span>
           </div>
           <div class="settings-install">
-            <h3>Aplicación instalada (PWA)</h3>
-            <p>Instala Fluye en tu celular o computadora para abrirlo directo como aplicación y usarlo incluso sin conexión.</p>
+            <h3><UiText k="ui.text_27b61ada904d" /></h3>
+            <p><UiText k="ui.text_82db4c88117e" /></p>
             <PwaInstall />
           </div>
         </section>
       </div>
     </div>
-    <script>import '../scripts/settings.js';</script>
+    <script>import '../scripts/settings.js'; import '../scripts/setup.js';</script>
   </FinanceLayout>
 )}

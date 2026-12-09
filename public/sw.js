@@ -1,8 +1,8 @@
 /* Fluye PWA v4: only public, explicitly listed resources enter Cache Storage. */
-const CACHE = 'fluye-pwa-public-v4';
+const CACHE = 'fluye-pwa-public-v6';
 const PUBLIC_FILES = [
   '/offline.html', '/instalar.html', '/pwa/offline.css', '/pwa/offline.js',
-  '/pwa/lite-store.js', '/manifest.webmanifest', '/icons/fluye.svg', '/icons/fluye-192.png',
+  '/pwa/lite-store.js', '/pwa/locale.js', '/manifest.webmanifest', '/icons/fluye.svg', '/icons/fluye-192.png',
   '/icons/fluye-512.png', '/icons/fluye-maskable-512.png', '/icons/apple-touch-icon.png',
 ];
 
@@ -63,9 +63,13 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
-// Activated explicitly by the user preparing the new offline mode.
-self.addEventListener('message', (event) => {
-  if (['ACTIVATE_LITE', 'ACTIVATE_UPDATE'].includes(event.data?.type) && typeof self.skipWaiting === 'function') {
-    self.skipWaiting();
-  }
+// Activated explicitly by the user; keys remain in memory and expire.
+const liteKeys=new Map();
+self.addEventListener('message',event=>{
+ if(['ACTIVATE_LITE','ACTIVATE_UPDATE'].includes(event.data?.type)&&typeof self.skipWaiting==='function'){self.skipWaiting();return;}
+ const {type,userId,key,expiresAt}=event.data||{};if(!['SET_LITE_KEY','GET_LITE_KEY','CLEAR_LITE_KEY'].includes(type)||!event.ports?.[0])return;
+ if(type==='SET_LITE_KEY'&&key?.type==='secret'&&key.extractable===false&&key.algorithm?.name==='AES-GCM')liteKeys.set(userId,{key,expiresAt:Math.min(Number(expiresAt)||0,Date.now()+900000)});
+ if(type==='CLEAR_LITE_KEY')liteKeys.delete(userId);
+ const stored=liteKeys.get(userId);if(stored&&stored.expiresAt<=Date.now())liteKeys.delete(userId);
+ event.ports[0].postMessage(type==='GET_LITE_KEY'?liteKeys.get(userId)||null:{ok:true});
 });

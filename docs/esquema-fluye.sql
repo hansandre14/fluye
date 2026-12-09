@@ -100,3 +100,38 @@ CREATE TABLE IF NOT EXISTS admin_service_checks (
  state ENUM('ok','error') NOT NULL,
  checked_at BIGINT NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS password_recovery_codes (
+ user_id CHAR(36) PRIMARY KEY,
+ challenge_hash CHAR(64) NOT NULL UNIQUE,
+ code_hash CHAR(64) NOT NULL,
+ attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+ expires_at BIGINT NOT NULL,
+ INDEX recovery_code_expiry (expires_at),
+ FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+
+CREATE TABLE IF NOT EXISTS email_verifications (
+ user_id CHAR(36) PRIMARY KEY, challenge_hash CHAR(64) NOT NULL,
+ code_hash CHAR(64) NOT NULL, attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+ expires_at BIGINT NOT NULL, INDEX verification_expiry (expires_at),
+ FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS google_identities (
+ subject VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+ user_id CHAR(36) NOT NULL UNIQUE, linked_at BIGINT NOT NULL,
+ FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS mail_delivery_jobs (
+ id CHAR(36) PRIMARY KEY, user_id CHAR(36) NOT NULL,
+ kind ENUM('recovery','verification') NOT NULL,
+ payload_cipher TEXT NOT NULL, state ENUM('pending','processing','accepted','failed','canceled') NOT NULL DEFAULT 'pending',
+ attempts TINYINT UNSIGNED NOT NULL DEFAULT 0, available_at BIGINT NOT NULL,
+ locked_until BIGINT NOT NULL DEFAULT 0, error_code VARCHAR(80) NOT NULL DEFAULT '',
+ created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
+ INDEX mail_jobs_due (state,available_at),
+ FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

@@ -1,31 +1,5 @@
 ---
-import RecoveryLayout from '../layouts/RecoveryLayout.astro';
-import { getLocale, createTranslator } from '../i18n/index.js';
-const t = createTranslator(getLocale(Astro));
-Astro.response.headers.set('Cache-Control', 'no-store');
-Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+Astro.response.headers.set('Cache-Control','no-store');
+Astro.response.headers.set('Referrer-Policy','no-referrer');
+return Astro.redirect('/recuperar',302);
 ---
-<RecoveryLayout documentTitleKey="recovery.resetDocumentTitle" title={t('recovery.resetTitle')} titleKey="recovery.resetTitle" description={t('recovery.resetDescription')} descriptionKey="recovery.resetDescription">
-  <form method="post" action="/api/auth/restablecer" data-recovery data-reset novalidate>
-    <input type="hidden" name="token" />
-    <div class="field password-field">
-      <label for="reset-password" data-i18n="recovery.newPassword">{t('recovery.newPassword')}</label>
-      <div class="input-wrap">
-        <input id="reset-password" type="password" name="password" autocomplete="new-password" placeholder="Mínimo 10 caracteres" minlength="10" maxlength="128" required />
-        <button id="toggle-reset-password" class="toggle-pwd-btn" type="button" aria-controls="reset-password" aria-pressed="false" data-i18n="auth.show">{t('auth.show')}</button>
-      </div>
-      <p id="reset-password-feedback" class="field-feedback" hidden></p>
-    </div>
-    <div class="field">
-      <label for="reset-confirm" data-i18n="auth.confirm">{t('auth.confirm')}</label>
-      <div class="input-wrap">
-        <input id="reset-confirm" type="password" name="confirm" autocomplete="new-password" placeholder="Repite tu contraseña nueva" minlength="10" maxlength="128" required />
-        <span id="reset-confirm-check" class="email-check" aria-hidden="true" hidden>✓</span>
-      </div>
-      <p id="reset-confirm-feedback" class="field-feedback" hidden></p>
-    </div>
-    <p class="status-message" role="status" data-recovery-status hidden></p>
-    <button class="primary-button" type="submit" disabled data-i18n="recovery.save">{t('recovery.save')}</button>
-    <p class="signup"><a class="text-button" href="/recuperar" data-i18n="recovery.requestAnother">{t('recovery.requestAnother')}</a></p>
-  </form>
-</RecoveryLayout>

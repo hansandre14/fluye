@@ -84,7 +84,7 @@ FLUYE_SMTP_FROM=Fluye <hperezsequeiros@gmail.com>
 GOOGLE_CLIENT_ID=CLIENT_ID_DEL_PROYECTO_GOOGLE
 ```
 
-Gmail requiere verificación en dos pasos y una contraseña de aplicación; no uses la contraseña habitual. El enlace de recuperación llega únicamente al correo, vence en 15 minutos y sirve una sola vez. Nunca publiques `.env`. Al publicar Fluye, cambia `FLUYE_PUBLIC_ORIGIN` por su URL HTTPS accesible para los usuarios.
+Gmail requiere verificación en dos pasos y una contraseña de aplicación; no uses la contraseña habitual. El código de recuperación de seis dígitos llega únicamente al correo, vence en 10 minutos, admite hasta 5 intentos y sirve una sola vez. Tras verificarlo, la contraseña se cambia en la misma página con un permiso privado de 5 minutos. Nunca publiques `.env`. Al publicar Fluye, cambia `FLUYE_PUBLIC_ORIGIN` por su URL HTTPS accesible para los usuarios.
 
 Quien administra Google Cloud debe editar el cliente OAuth de tipo Aplicación web y añadir, en Orígenes de JavaScript autorizados, `http://localhost:3001` y `http://127.0.0.1:3001` (sin rutas). Copia su Client ID en `GOOGLE_CLIENT_ID`. Si la aplicación está en pruebas, añade las cuentas autorizadas como usuarios de prueba. Reinicia el servidor después de modificar `.env`; para producción vuelve a compilar. El servidor verifica el token y su audiencia antes de crear una sesión. El Client Secret no se necesita para este flujo de popup.
 
@@ -94,3 +94,10 @@ Quien administra Google Cloud debe editar el cliente OAuth de tipo Aplicación w
 Railway Hobby requiere correo por API HTTPS. Fluye admite Brevo para recuperación y resúmenes; SMTP continúa disponible para desarrollo local. La guía de configuración está en [CORREO-HTTPS.md](docs/CORREO-HTTPS.md) y el despliegue en [PUBLICACION.md](docs/PUBLICACION.md). Ejecuta `npm run verify:mail` para comprobar la integración sin envíos reales.
 
 Los respaldos de cuentas y movimientos son privados. No se versionan `data/` ni `docs/respaldo-fluye.sql`; usa un canal privado para trasladarlos entre equipos.
+
+
+### Recuperación con código de seis dígitos
+
+La pantalla `/recuperar` reúne correo, verificación y nueva contraseña. Reenviar tiene una espera mínima de 60 segundos e invalida el código anterior. La comprobación se realiza en el servidor; los códigos no se guardan en claro ni se devuelven en JSON. Se requieren el mismo navegador y el correo original. Los permisos de cambio viajan en cookies HttpOnly y no en enlaces o almacenamiento JavaScript. Cambiar la contraseña revoca sesiones y conserva el rol y el estado de la cuenta. Las tablas nuevas se crean al iniciar el servidor; no se requiere importar datos ni borrar usuarios.
+
+La prueba integral incluye 20 recuperaciones independientes desde una IP compartida y cuentas con distintos roles. Para comprobar además la interfaz en Edge, establece `FLUYE_BROWSER_RECOVERY=1` y ejecuta `npm run verify` (usa solo el SMTP y la base de QA).

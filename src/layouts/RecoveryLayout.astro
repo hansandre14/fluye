@@ -1,27 +1,40 @@
 ---
 import BaseLayout from './BaseLayout.astro';
 import Brand from '../components/Brand.astro';
+import ContrastToggle from '../components/ContrastToggle.astro';
+import LanguageSelector from '../components/LanguageSelector.astro';
+import Icon from '../components/RecoveryIcon.astro';
+import Art from '../components/RecoveryArt.astro';
+import '../styles/recovery.css';
 import { getLocale, createTranslator } from '../i18n/index.js';
-const t = createTranslator(getLocale(Astro));
-const { title, description, titleKey, descriptionKey, documentTitleKey } = Astro.props;
+const t=createTranslator(getLocale(Astro));
+const {title,documentTitleKey}=Astro.props;
 ---
-<BaseLayout title={title + ' | Fluye'} titleKey={documentTitleKey}>
-  <main id="main-content" tabindex="-1" class="access recovery-access">
-    <aside class="intro" aria-label="Fluye">
-      <a class="back-nav-link" href="/login">← Volver a iniciar sesión</a>
-      <Brand />
-      <div class="intro-copy"><h1 data-i18n="auth.introTitle">{t('auth.introTitle')}</h1><p data-i18n="recovery.recoverAccess">{t('recovery.recoverAccess')}</p></div>
-    </aside>
-    <section class="login-area" aria-labelledby="recovery-heading">
-      <div class="login-panel">
-        <header class="login-heading">
-          <h2 id="recovery-heading" data-i18n={titleKey}>{title}</h2>
-          <p data-i18n={descriptionKey}>{description}</p>
-        </header>
-        <slot />
-        <p class="signup"><a class="text-button" href="/login" data-i18n="recovery.back">{t('recovery.back')}</a></p>
-      </div>
-    </section>
+<BaseLayout title={title+' | Fluye'} titleKey={documentTitleKey} hidePublicHeader>
+ <div class="recovery-shell" data-recovery-shell data-recovery-view="email">
+  <header class="recovery-header">
+   <a href="/" class="recovery-brand-link" aria-label="Fluye"><Brand /></a>
+   <nav class="recovery-preferences" aria-label={t('accessibility.preferences')} data-i18n-aria-label="accessibility.preferences">
+    <LanguageSelector id="recovery-language" /><ContrastToggle />
+    <button type="button" class="finance-pill recovery-theme" data-theme-toggle aria-pressed="false"><Icon name="moon"/><span data-theme-label data-i18n="layout.dark">{t('layout.dark')}</span></button>
+    <a href="/" class="recovery-home-link"><Icon name="arrow"/><span data-i18n="recovery.home">{t('recovery.home')}</span></a>
+   </nav>
+  </header>
+  <main id="main-content" tabindex="-1" class="recovery-page">
+   <aside class="recovery-story" aria-labelledby="recovery-story-title">
+    <h1 id="recovery-story-title" data-recovery-hero-title data-i18n="recovery.heroEmailTitle">{t('recovery.heroEmailTitle')}</h1>
+    <p class="recovery-story-description" data-recovery-hero-description data-i18n="recovery.heroEmailDescription">{t('recovery.heroEmailDescription')}</p>
+    <ul class="recovery-benefits">
+     {['secure','simple','control'].map((key,index)=><li><span class="recovery-benefit-icon"><Icon name={['shield','bolt','devices'][index]}/></span><div><strong data-i18n={'recovery.benefit'+key+'Title'}>{t('recovery.benefit'+key+'Title')}</strong><p data-i18n={'recovery.benefit'+key+'Description'}>{t('recovery.benefit'+key+'Description')}</p></div></li>)}
+    </ul>
+    <Art kind="finance" id="recovery-finance" class="recovery-story-art recovery-finance-art" />
+    <Art kind="lock" id="recovery-story-lock" class="recovery-story-art recovery-story-lock" />
+   </aside>
+   <section class="recovery-card" aria-label={t('recovery.title')} data-i18n-aria-label="recovery.title">
+    <slot />
+    <a class="recovery-back-link" href="/login"><Icon name="arrow"/><span data-i18n="recovery.loginBack">{t('recovery.loginBack')}</span></a>
+   </section>
   </main>
-  <script>import '../scripts/recovery.js';</script>
+ </div>
+ <script>import '../scripts/recovery.js';</script>
 </BaseLayout>

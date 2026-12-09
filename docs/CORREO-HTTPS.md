@@ -20,7 +20,7 @@ FLUYE_PUBLIC_ORIGIN=https://TU-DIRECCION-PUBLICA
 Para pruebas locales usa `FLUYE_PUBLIC_ORIGIN=http://localhost:3001`. Ese enlace solo funciona en tu computadora; para abrir una recuperación desde el celular necesitas la dirección pública HTTPS real. Reinicia el servidor tras cambiar variables.
 
 5. En Administración > Estado de los servicios > Comprobar correo, confirma la acción. Para HTTPS se comprueban la clave y el remitente activo, sin enviar mensajes. Para SMTP se verifican conexión y autenticación. Ninguna comprobación garantiza entrega final ni que la cuenta no tenga cuotas u otras restricciones.
-6. Solicita recuperar la contraseña de tu propia cuenta registrada. Comprueba la llegada a Recibidos o Spam y abre el enlace: vence en 15 minutos y solo sirve una vez. Prueba también el resumen desde Configuración.
+6. Solicita recuperar la contraseña de tu propia cuenta registrada. Comprueba la llegada a Recibidos o Spam y introduce el código de seis dígitos en la misma página de Fluye: vence en 10 minutos, permite 5 intentos y sirve una sola vez. Luego tienes 5 minutos para crear la nueva contraseña. Reenviar invalida el código y cualquier permiso anterior. Prueba también el resumen desde Configuración. El código está vinculado a la cuenta y al navegador que lo solicitó; nunca se valida solo en el cliente.
 
 Brevo puede sustituir direcciones gratuitas como Gmail por una dirección compatible propia. No se promete que todos los destinatarios acepten el mensaje. Para uso permanente es preferible verificar un dominio propio con DKIM y DMARC. Las cuotas y condiciones corresponden al plan de Brevo que elijas: revisa su panel antes de enviar correos a usuarios reales.
 

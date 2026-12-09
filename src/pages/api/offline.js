@@ -1,3 +1,4 @@
+import { needsEmailVerification } from '../../server/account-security.js';
 import { currentUser, json } from '../../server/auth.js';
 import { query } from '../../server/database.js';
 import { dashboardData } from '../../server/movements.js';
@@ -8,7 +9,9 @@ import { privacyMode } from '../../server/finance-http.js';
 export async function GET(context) {
   const user = await currentUser(context);
   if (!user) return json({ message: 'Inicia sesión.' }, 401);
-  if (context.url.searchParams.get('identity') === '1') return json({ userId: user.id });
+  if (context.url.searchParams.get('identity') === '1') return json({ userId: user.id, sessionExpiresAt:user.sessionExpiresAt });
+  if(needsEmailVerification(user))return json({message:'Verifica tu correo antes de continuar.'},403);
+  if(user.role==='admin')return json({message:'La cuenta de administración no accede a información financiera.'},403);
   if (privacyMode(context.cookies)) return json({ message: 'Muestra los montos antes de descargar la copia.' }, 403);
 
   const accounts = {};
@@ -39,6 +42,7 @@ export async function GET(context) {
 
   return json({
     userId: user.id,
+    sessionExpiresAt:user.sessionExpiresAt,
     name: user.name,
     downloadedAt: Date.now(),
     categories: CATEGORIES,
