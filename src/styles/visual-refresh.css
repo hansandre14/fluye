@@ -1,7 +1,8 @@
+@import './auth-palette.css';
 /* Scoped presentation: existing authentication, APIs and navigation stay intact. */
 .ui-icon{flex:0 0 auto;vertical-align:middle}
 .auth-preferences,.auth-redesign,.auth-modal-redesign,.admin-redesign,body:has(.settings-grid){--refresh-ink:#1f2937;--refresh-muted:#526473;--refresh-line:#d8e6e1;--refresh-surface:#fff;--refresh-mint:#e4f1ed;--refresh-accent:#0d716b}
-html[data-theme=dark] :is(.auth-preferences,.auth-redesign,.auth-modal-redesign,.admin-redesign),html[data-theme=dark] body:has(.settings-grid){--refresh-ink:#f8fafc;--refresh-muted:#cbd5e1;--refresh-line:#334155;--refresh-surface:#15202b;--refresh-mint:#133936;--refresh-accent:#5eead4}
+html[data-theme=dark] :is(.auth-preferences,.auth-redesign,.auth-modal-redesign,.admin-redesign),html[data-theme=dark] body:has(.settings-grid){--refresh-ink:var(--auth-dark-ink);--refresh-muted:var(--auth-dark-muted);--refresh-line:var(--auth-dark-border);--refresh-surface:var(--auth-dark-surface);--refresh-mint:var(--auth-dark-mint);--refresh-accent:var(--auth-dark-accent)}
 body:has(.auth-redesign){background:#f5faf8}
 .auth-preferences{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:12px;padding:22px clamp(20px,4vw,72px);color:var(--refresh-ink);background:var(--refresh-surface);border-bottom:1px solid var(--refresh-line)}
 .auth-preferences :is(.finance-pill,.language-select){position:static;display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;border:1px solid var(--refresh-line);border-radius:30px;padding:10px 17px;font:750 15px/1.4 var(--font-sans);color:var(--refresh-ink);background:var(--refresh-surface);box-shadow:0 3px 8px #173e3710;text-decoration:none;cursor:pointer}
@@ -156,9 +157,9 @@ body:has(.admin-redesign){background:radial-gradient(ellipse at 90% 0%,#c8eee475
 .admin-redesign .admin-audit-list li{border-color:var(--refresh-line)}
 .admin-redesign :is(.finance-pill,.admin-primary){white-space:normal}
 
-html[data-theme=dark] body:has(.auth-redesign),html[data-theme=dark] body:has(.settings-grid),html[data-theme=dark] body:has(.admin-redesign){background:#0b1117}
-html[data-theme=dark] .auth-redesign .intro{background:#0f1c24}
-html[data-theme=dark] .auth-redesign .login-area{background:#0b1117}
+html[data-theme=dark] body:has(.auth-redesign),html[data-theme=dark] body:has(.settings-grid),html[data-theme=dark] body:has(.admin-redesign){background:var(--auth-dark-background)}
+html[data-theme=dark] .auth-redesign .intro{background:var(--auth-dark-story)}
+html[data-theme=dark] .auth-redesign .login-area{background:var(--auth-dark-background)}
 html[data-contrast=high] :is(.auth-redesign,.auth-preferences,.auth-modal-redesign,.admin-redesign),html[data-contrast=high] body:has(.settings-grid){--refresh-ink:#000;--refresh-muted:#161c19;--refresh-line:#182a22;--refresh-accent:#00473b;--refresh-surface:#fff;--refresh-mint:#edf5ed}
 html[data-theme=dark][data-contrast=high] :is(.auth-redesign,.auth-preferences,.auth-modal-redesign,.admin-redesign),html[data-theme=dark][data-contrast=high] body:has(.settings-grid){--refresh-ink:#fff;--refresh-muted:#fff;--refresh-line:#fff;--refresh-accent:#b5ffe1;--refresh-surface:#000;--refresh-mint:#102a1e}
 :is(.auth-redesign,.auth-preferences,.auth-modal-redesign,.admin-redesign) :is(a,button,input,select,summary):focus-visible,body:has(.settings-grid) .settings-grid :is(a,button,input,select):focus-visible{outline:3px solid var(--refresh-accent);outline-offset:4px}

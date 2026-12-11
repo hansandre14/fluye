@@ -1,0 +1,2 @@
+/* Shared dark authentication palette; light and high-contrast layouts keep their rules. */
+html[data-theme=dark]{--auth-dark-background:#0b1117;--auth-dark-story:#0f1c24;--auth-dark-surface:#15202b;--auth-dark-ink:#f8fafc;--auth-dark-muted:#cbd5e1;--auth-dark-border:#334155;--auth-dark-mint:#133936;--auth-dark-accent:#5eead4;--auth-dark-primary:#0d9488;--auth-dark-primary-hover:#14b8a6}

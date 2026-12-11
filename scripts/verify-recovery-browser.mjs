@@ -29,6 +29,11 @@ export async function verifyRecoveryBrowser({origin,email,password,readCode}) {
     ws.addEventListener('message',({data})=>{const message=JSON.parse(data);if(message.method==='Runtime.exceptionThrown')errors.push(message.params.exceptionDetails);const p=pending.get(message.id);if(p){clearTimeout(p.timer);pending.delete(message.id);message.error?p.reject(Error(JSON.stringify(message.error))):p.resolve(message.result);}});
     await send('Page.enable');await send('Runtime.enable');await send('Network.enable');
     await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+    await send('Page.navigate',{url:origin+'/login'});
+    await until("document.readyState==='complete' && !!document.querySelector('#login-form')");
+    await evaluate("document.dispatchEvent(new CustomEvent('fluye:settheme',{detail:{theme:'dark'}}))");await delay(250);
+    const loginDark=await evaluate("(()=>{const css=s=>getComputedStyle(document.querySelector(s));return {page:css('.login-area').backgroundColor,card:css('.login-panel').backgroundColor,ink:css('.login-panel').color,border:css('.login-panel').borderTopColor,inputBorder:css('.auth-redesign .input-wrap').borderTopColor,button:css('#submit-login').backgroundColor,buttonImage:css('#submit-login').backgroundImage}})()");
+    await screenshot('login-dark-reference');
     await send('Page.navigate',{url:origin+'/recuperar'});
     await until("document.readyState==='complete' && !!document.querySelector('[data-recovery-flow]')");
     await evaluate("document.dispatchEvent(new CustomEvent('fluye:settheme',{detail:{theme:'light'}}))");
@@ -36,6 +41,8 @@ export async function verifyRecoveryBrowser({origin,email,password,readCode}) {
     await screenshot('recovery-email-desktop');
     await evaluate("document.querySelector('[data-theme-toggle]').click()");
     assert.equal(await evaluate('document.documentElement.dataset.theme'),'dark');
+    const recoveryDark=await evaluate("(()=>{const css=s=>getComputedStyle(document.querySelector(s));return {page:css('.recovery-shell').backgroundColor,card:css('.recovery-card').backgroundColor,ink:css('.recovery-card').color,border:css('.recovery-card').borderTopColor,inputBorder:css('#recovery-email').borderTopColor,button:css('[data-recovery-stage=email] .recovery-primary').backgroundColor,buttonImage:css('[data-recovery-stage=email] .recovery-primary').backgroundImage}})()");
+    assert.deepEqual(recoveryDark,loginDark,'Login y recuperaci?n deben compartir fondo, tarjeta, texto, bordes y bot?n oscuro');
     await screenshot('recovery-email-dark');
     await evaluate("document.querySelector('[data-theme-toggle]').click();document.querySelector('[data-contrast-toggle]').click()");
     assert.equal(await evaluate('document.documentElement.dataset.contrast'),'high');
