@@ -793,5 +793,8 @@
     "unsupported": "Este navegador no ofrece vibración. Los sonidos y avisos visuales siguen disponibles.",
     "on": "Vibración activada",
     "off": "Vibración desactivada"
+  },
+  "security": {
+    "adminVerificationException": "Correo no verificado. Excepción autorizada solo para este administrador de prueba. Este correo no permite recuperar la contraseña por email."
   }
 }

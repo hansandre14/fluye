@@ -22,7 +22,8 @@
     "prebuild": "node scripts/generate-offline-i18n.mjs",
     "predev": "node scripts/generate-offline-i18n.mjs",
     "verify:voice": "node --test scripts/verify-voice.mjs",
-    "verify:feedback": "node --test scripts/verify-feedback.mjs"
+    "verify:feedback": "node --test scripts/verify-feedback.mjs",
+    "verify:admin-exception": "node --test scripts/verify-admin-exception.mjs"
   },
   "dependencies": {
     "@astrojs/node": "11.1.15",

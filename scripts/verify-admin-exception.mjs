@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {emailVerificationExempt,needsEmailVerification,verifiedEmail,productionDemoBlocked} from '../src/server/account-security.js';
+const id='c8c4c101-86db-4dd6-87ea-9b9fb85b39b8';
+const admin={id,email:'admin@fluye.pe',role:'admin',status:'active',email_verified_at:null,verification_required:1};
+const original={mode:process.env.NODE_ENV,id:process.env.FLUYE_ADMIN_VERIFICATION_EXCEPTION_ID};
+process.env.NODE_ENV='production';
+test.after(()=>{for(const [key,value]of Object.entries({NODE_ENV:original.mode,FLUYE_ADMIN_VERIFICATION_EXCEPTION_ID:original.id})){if(value===undefined)delete process.env[key];else process.env[key]=value;}});
+test('No existe excepción por defecto',()=>{delete process.env.FLUYE_ADMIN_VERIFICATION_EXCEPTION_ID;assert.equal(emailVerificationExempt(admin),false);assert.equal(needsEmailVerification(admin),true);});
+test('La excepción solo omite el requisito; el correo sigue sin verificar',()=>{process.env.FLUYE_ADMIN_VERIFICATION_EXCEPTION_ID=id;const before=structuredClone(admin);assert.equal(emailVerificationExempt(admin),true);assert.equal(needsEmailVerification(admin),false);assert.equal(verifiedEmail(admin),false);assert.deepEqual(admin,before);});
+test('No basta el correo ni el rol: exige el UUID autorizado',()=>{process.env.FLUYE_ADMIN_VERIFICATION_EXCEPTION_ID=id;assert.equal(needsEmailVerification({...admin,id:'55df1f1b-61d2-45da-80b8-98b0453941a4'}),true);assert.equal(needsEmailVerification({...admin,role:'user'}),true);assert.equal(needsEmailVerification({...admin,email:'otro@fluye.pe'}),true);});
+test('No habilita cuentas suspendidas o marcadas como demostración',()=>{process.env.FLUYE_ADMIN_VERIFICATION_EXCEPTION_ID=id;assert.equal(emailVerificationExempt({...admin,status:'suspended'}),false);assert.equal(emailVerificationExempt({...admin,is_demo:1}),false);assert.equal(productionDemoBlocked({...admin,is_demo:1}),true);});
+test('Se puede revocar retirando la variable; otros usuarios siguen igual',()=>{process.env.FLUYE_ADMIN_VERIFICATION_EXCEPTION_ID='invalid';assert.equal(needsEmailVerification(admin),true);process.env.FLUYE_ADMIN_VERIFICATION_EXCEPTION_ID=id;assert.equal(needsEmailVerification({id:'other',role:'admin',email:'otro@example.com'}),true);assert.equal(needsEmailVerification({email:'normal@example.com',role:'user',email_verified_at:1}),false);});

@@ -11,7 +11,7 @@ import UiIcon from '../components/UiIcon.astro';
 import '../styles/visual-refresh.css';
 import { currentUser } from '../server/auth.js';
 import { googleClientId } from '../server/env.js';
-import { verifiedEmail } from '../server/account-security.js';
+import { verifiedEmail, emailVerificationExempt } from '../server/account-security.js';
 import { getProfile } from '../server/profile.js';
 import { one } from '../server/database.js';
 import { accountFrom } from '../lib/finance.js';
@@ -140,7 +140,7 @@ const _ui=_uiTranslator(_uiLocale(Astro));
           </section>
 
           <section data-settings-section="security" role="tabpanel" id="settings-panel-security" aria-labelledby="settings-tab-security" hidden>
-            <h2 class="settings-section-heading"><UiIcon name="shield" /><UiText k="ui.text_84333a19855a" /></h2><div class="settings-panel-box" data-google-client-id={googleClientId()}><strong><UiText k="ui.text_00629fe73759" /></strong><p>{verifiedEmail(user)?_ui('ui.text_53344530cacf'):_ui('ui.text_b421fda3c41b')}</p>{!verifiedEmail(user)&&<a class="finance-pill" href="/verificar-correo"><UiText k="ui.text_c08da993671c" /></a>}<button type="button" class="finance-pill" data-open-oauth="google" data-link-google="1"><UiText k="ui.text_3afa99d090e4" /></button><p role="status" data-google-status hidden></p></div>
+            <h2 class="settings-section-heading"><UiIcon name="shield" /><UiText k="ui.text_84333a19855a" /></h2><div class="settings-panel-box" data-google-client-id={googleClientId()}><strong><UiText k="ui.text_00629fe73759" /></strong><p>{emailVerificationExempt(user)?_ui('security.adminVerificationException'):verifiedEmail(user)?_ui('ui.text_53344530cacf'):_ui('ui.text_b421fda3c41b')}</p>{!verifiedEmail(user)&&!emailVerificationExempt(user)&&<a class="finance-pill" href="/verificar-correo"><UiText k="ui.text_c08da993671c" /></a>}<button type="button" class="finance-pill" data-open-oauth="google" data-link-google="1"><UiText k="ui.text_3afa99d090e4" /></button><p role="status" data-google-status hidden></p></div>
             <p><UiText k="ui.text_6057514f854d" /> <strong>{activeSessions}</strong></p>
             <form class="settings-security-form" data-security-password-form>
               <input type="hidden" name="action" value="change-password" />
@@ -276,7 +276,7 @@ const _ui=_uiTranslator(_uiLocale(Astro));
         </section>
 
         <section data-settings-section="security" role="tabpanel" id="settings-panel-security" aria-labelledby="settings-tab-security" hidden>
-          <h2 class="settings-section-heading"><UiIcon name="shield" /><UiText k="ui.text_b64167f58e1c" /></h2><div class="settings-panel-box" data-google-client-id={googleClientId()}><strong><UiText k="ui.text_00629fe73759" /></strong><p>{verifiedEmail(user)?_ui('ui.text_53344530cacf'):_ui('ui.text_b421fda3c41b')}</p>{!verifiedEmail(user)&&<a class="finance-pill" href="/verificar-correo"><UiText k="ui.text_c08da993671c" /></a>}<button type="button" class="finance-pill" data-open-oauth="google" data-link-google="1"><UiText k="ui.text_3afa99d090e4" /></button><p role="status" data-google-status hidden></p></div>
+          <h2 class="settings-section-heading"><UiIcon name="shield" /><UiText k="ui.text_b64167f58e1c" /></h2><div class="settings-panel-box" data-google-client-id={googleClientId()}><strong><UiText k="ui.text_00629fe73759" /></strong><p>{emailVerificationExempt(user)?_ui('security.adminVerificationException'):verifiedEmail(user)?_ui('ui.text_53344530cacf'):_ui('ui.text_b421fda3c41b')}</p>{!verifiedEmail(user)&&!emailVerificationExempt(user)&&<a class="finance-pill" href="/verificar-correo"><UiText k="ui.text_c08da993671c" /></a>}<button type="button" class="finance-pill" data-open-oauth="google" data-link-google="1"><UiText k="ui.text_3afa99d090e4" /></button><p role="status" data-google-status hidden></p></div>
           <p><UiText k="ui.text_5ae7997cd7ba" /></p>
           <form class="settings-security-form" data-security-password-form>
             <input type="hidden" name="action" value="change-password" />

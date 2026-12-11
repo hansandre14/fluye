@@ -793,5 +793,8 @@
     "unsupported": "Kay navegadorqa manam kuyuchiyta atinqachu. Uyarikuykuna, qhawana willakuykunapas kachkan.",
     "on": "Kuyuchiy hapichisqa",
     "off": "Kuyuchiy wañuchisqa"
+  },
+  "security": {
+    "adminVerificationException": "Correo mana chiqaqchasqa. Kay prueba kamachiqllapaq saqisqa. Kay correowanqa mana contraseña kutichiyta atinkichu."
   }
 }
