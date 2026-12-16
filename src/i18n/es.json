@@ -306,7 +306,7 @@
     "passwordHelp": "Usa al menos 10 caracteres.",
     "confirm": "Repite tu contraseña",
     "saveAccount": "Guardar mi cuenta",
-    "accountCreated": "Tu cuenta ya está guardada. Inicia sesión con tu correo y contraseña.",
+    "accountCreated": "Tu cuenta ya está guardada. Inicia sesión con tu correo y contraseña. Verifica tu correo antes de continuar.",
     "passwordReset": "Tu contraseña fue actualizada. Inicia sesión con la nueva.",
     "enterEmail": "Escribe tu correo electrónico.",
     "validEmail": "Escribe un correo válido, por ejemplo nombre@correo.com.",
@@ -593,8 +593,8 @@
       "DESBLOQUEO_GLOBAL": "Desbloqueo de accesos",
       "DESBLOQUEO_CUENTA": "Cuenta desbloqueada",
       "CIERRE_SESIONES": "Cierre de sesiones",
-      "RESTRINGIR_CUENTA": "Cuenta restringida",
-      "SUSPENDER_CUENTA": "Cuenta restringida",
+      "RESTRINGIR_CUENTA": "Cuenta restringida (RESTRINGIR_CUENTA)",
+      "SUSPENDER_CUENTA": "Cuenta restringida (SUSPENDER_CUENTA)",
       "REACTIVAR_CUENTA": "Cuenta reactivada",
       "SMTP_VERIFICADO": "SMTP verificado",
       "SMTP_ERROR": "Error de SMTP",
@@ -796,5 +796,10 @@
   },
   "security": {
     "adminVerificationException": "Correo no verificado. Excepción autorizada solo para este administrador de prueba. Este correo no permite recuperar la contraseña por email."
+  },
+  "conflict": {
+    "changed": "Este movimiento cambió o fue eliminado desde otra ventana. Tus cambios siguen en el formulario y no se han sobrescrito. Consulta la versión actual antes de volver a editar.",
+    "review": "Consultar versión actual sin cambiar mi borrador",
+    "unavailable": "El movimiento ya no está disponible en esta cuenta. Tu borrador sigue en el formulario."
   }
 }

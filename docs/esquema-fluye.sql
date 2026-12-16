@@ -27,6 +27,8 @@ CREATE TABLE IF NOT EXISTS login_attempts (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE IF NOT EXISTS movements (
+  version INT UNSIGNED NOT NULL DEFAULT 1,
+  last_mutation CHAR(36) NULL,
   capture_source ENUM('unknown','manual','voice','ocr') NOT NULL DEFAULT 'unknown',
   id CHAR(36) PRIMARY KEY, user_id CHAR(36) NOT NULL,
   account ENUM('personal','profesional') NOT NULL,

@@ -1,6 +1,7 @@
 ---
 import '@fontsource-variable/fredoka';
 import '@fontsource-variable/nunito';
+import '../styles/design-tokens.css';
 import '../styles/global.css';
 import '../styles/inclusive.css';
 import '../styles/mobile-pwa.css';
@@ -22,7 +23,9 @@ const t = createTranslator(locale);
     <meta name="apple-mobile-web-app-title" content="Fluye" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="robots" content="noindex, nofollow" /><meta name="theme-color" content="#0f766e" />
+    <meta name="robots" content={landing ? "index, follow" : "noindex, nofollow"} />
+    {landing && <meta name="description" content="Fluye te ayuda a controlar tus ingresos, gastos y presupuestos personales y profesionales. Organiza tus finanzas de forma fácil, segura e inteligente." />}
+    {landing && <link rel="canonical" href={new URL("/", Astro.site || Astro.url.origin)} />}<meta name="theme-color" content="#0f766e" />
     <title data-i18n={titleKey} data-i18n-params={JSON.stringify(titleParams)}>{titleKey ? t(titleKey, titleParams) : title}</title>
     <script is:inline>
       (() => {
@@ -83,12 +86,15 @@ const t = createTranslator(locale);
       (() => {
         function syncThemeButtons() {
           const isDark = document.documentElement.dataset.theme === 'dark';
+          for (const select of document.querySelectorAll('[data-settings-theme]')) select.value = isDark ? 'dark' : 'light';
           for (const btn of document.querySelectorAll('[data-theme-toggle]')) {
             btn.setAttribute('aria-pressed', String(isDark));
             const icon = btn.querySelector('[data-theme-icon]');
             const label = btn.querySelector('[data-theme-label]');
-            if (icon) icon.textContent = isDark ? '☀️' : '🌙';
-            if (label) setText(label, isDark ? 'layout.light' : 'layout.dark');
+            if (icon) icon.textContent = isDark ? '🌙' : '☀️';
+            if (label) setText(label, isDark ? 'layout.dark' : 'layout.light');
+            const svg = btn.querySelector('svg');
+            if (svg) svg.innerHTML = isDark ? '<path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"/>' : '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>';
           }
           const isMuted = document.documentElement.dataset.audioMuted === 'true';
           for (const btn of document.querySelectorAll('[data-audio-toggle]')) {

@@ -1,4 +1,4 @@
-import { one, query } from './database.js';
+import { one, query, transaction } from './database.js';
 import { ACCOUNTS, ALL_CATEGORIES, CATEGORIES, KINDS, cents, today, validDate } from '../lib/finance.js';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -29,9 +29,15 @@ export async function saveMovement(userId, movement, edit = false) {
   const { id, account, kind, amount, concept, category, date, note } = movement;
   const fields = [account, kind, amount, concept, category, date, note];
   if (edit) {
-    const result = await query(`UPDATE movements SET account=?, kind=?, amount=?, concept=?, category=?, date=?, note=?
-      WHERE id=? AND user_id=? AND deleted_at IS NULL`, [...fields, id, userId]);
-    return Boolean(result.affectedRows);
+    if (!validMutation(movement)) return false;
+    return transaction(async connection => {
+      const result = await query(`UPDATE movements SET account=?, kind=?, amount=?, concept=?, category=?, date=?, note=?, version=version+1, last_mutation=?
+        WHERE id=? AND user_id=? AND account=? AND version=? AND deleted_at IS NULL AND (last_mutation IS NULL OR last_mutation<>?)`,
+        [...fields, movement.mutationId, id, userId, movement.originalAccount, movement.version, movement.mutationId], connection);
+      if(result.affectedRows) return true;
+      const saved = await one('SELECT * FROM movements WHERE id=? AND user_id=? FOR UPDATE',[id,userId],connection);
+      return Boolean(saved && saved.deleted_at===null && saved.last_mutation===movement.mutationId && saved.version===movement.version+1 && ['account','kind','amount','concept','category','date','note'].every(key=>saved[key]===movement[key]));
+    });
   }
   try {
     await query(`INSERT INTO movements (id, user_id, account, kind, amount, concept, category, date, note, created_at, capture_source)
@@ -49,16 +55,23 @@ export async function movementById(userId, id) {
   return one('SELECT * FROM movements WHERE user_id=? AND id=? AND deleted_at IS NULL', [userId, id]);
 }
 
-export async function setDeleted(userId, id, undo) {
-  if (!uuid.test(id)) return false;
-  const now = Date.now();
-  await query('DELETE FROM movements WHERE user_id=? AND deleted_at IS NOT NULL AND deleted_at<?', [userId, now - UNDO_MS]);
-  if (undo) {
-    return Boolean((await query('UPDATE movements SET deleted_at=NULL WHERE user_id=? AND id=? AND deleted_at>=?',
-      [userId, id, now - UNDO_MS])).affectedRows);
-  }
-  return Boolean((await query('UPDATE movements SET deleted_at=? WHERE user_id=? AND id=? AND deleted_at IS NULL',
-    [now, userId, id])).affectedRows);
+export function mutationFields(data) {
+  return {version: Number(value(data,'version')), mutationId:value(data,'mutation_id'),originalAccount:value(data,'original_account')};
+}
+export function validMutation(input) {
+  return Number.isSafeInteger(input.version) && input.version>0 && input.version<4294967295 && uuid.test(input.mutationId||'') && Object.hasOwn(ACCOUNTS,input.originalAccount);
+}
+export async function setDeleted(userId, id, undo, mutation={}) {
+  if (!uuid.test(id) || !validMutation(mutation)) return false;
+  const now=Date.now();
+  return transaction(async connection=>{
+    const condition=undo?'deleted_at IS NOT NULL AND deleted_at>=?':'deleted_at IS NULL';
+    const result=await query(`UPDATE movements SET deleted_at=?, version=version+1,last_mutation=? WHERE user_id=? AND id=? AND account=? AND version=? AND (last_mutation IS NULL OR last_mutation<>?) AND ${condition}`,
+      [undo?null:now,mutation.mutationId,userId,id,mutation.originalAccount,mutation.version,mutation.mutationId,...(undo?[now-UNDO_MS]:[])],connection);
+    if(result.affectedRows)return true;
+    const row=await one('SELECT version,last_mutation,account,deleted_at FROM movements WHERE user_id=? AND id=? FOR UPDATE',[userId,id],connection);
+    return Boolean(row && row.account===mutation.originalAccount && row.version===mutation.version+1 && row.last_mutation===mutation.mutationId && (undo?row.deleted_at===null:row.deleted_at!==null));
+  });
 }
 
 export async function undoRemaining(userId, id) {
@@ -127,7 +140,7 @@ export async function listMovements(userId, account, filters, requestedPage = 1,
   return { rows, total, page, pages, offset };
 }
 
-export async function dashboardData(userId, account) {
+export async function dashboardData(userId, account, connection) {
   const date = today();
   const month = date.slice(0, 7) + '-01';
   const [stats, groups, recent, limitRow] = await Promise.all([
@@ -137,13 +150,13 @@ export async function dashboardData(userId, account) {
     COALESCE(SUM(CASE WHEN kind='gasto' AND date BETWEEN ? AND ? THEN amount ELSE 0 END), 0) AS expenses,
     COALESCE(SUM(CASE WHEN kind='gasto' AND date=? THEN amount ELSE 0 END), 0) AS todaySpent
     FROM movements WHERE user_id=? AND account=? AND deleted_at IS NULL AND date<=?`,
-      [month, date, month, date, date, userId, account, date]),
+      [month, date, month, date, date, userId, account, date], connection),
     query(`SELECT category, SUM(amount) AS amount FROM movements
     WHERE user_id=? AND account=? AND deleted_at IS NULL AND kind='gasto' AND date BETWEEN ? AND ?
-    GROUP BY category ORDER BY amount DESC, category`, [userId, account, month, date]),
+    GROUP BY category ORDER BY amount DESC, category`, [userId, account, month, date], connection),
     query(`SELECT * FROM movements WHERE user_id=? AND account=? AND deleted_at IS NULL
-      ORDER BY date DESC, created_at DESC, id DESC LIMIT 5`, [userId, account]),
-    one('SELECT amount FROM daily_limits WHERE user_id=? AND account=?', [userId, account]),
+      ORDER BY date DESC, created_at DESC, id DESC LIMIT 5`, [userId, account], connection),
+    one('SELECT amount FROM daily_limits WHERE user_id=? AND account=?', [userId, account], connection),
   ]);
   const limit = limitRow?.amount ?? 15000;
   return { ...stats, groups, recent, limit, date, available: Math.max(0, limit - stats.todaySpent) };

@@ -9,6 +9,8 @@ import { getLocale, createTranslator } from '../i18n/index.js';
 const t = createTranslator(getLocale(Astro));
 interface Props {
   movementId?: string;
+  movementVersion?: number;
+  movementAccount?: string;
   movementName?: string;
   movementAmount?: string;
   movementMeta?: string;
@@ -21,6 +23,8 @@ interface Props {
 
 const {
   movementId = '',
+  movementVersion = 0,
+  movementAccount = '',
   movementName = '',
   movementAmount = '',
   movementMeta = '',
@@ -38,6 +42,8 @@ const {
     class="delete-action sensory-row-delete"
     data-open-dialog={dialogId}
     data-movement-id={movementId}
+    data-movement-version={movementVersion}
+    data-movement-account={movementAccount}
     data-movement-name={movementName}
     data-movement-amount={movementAmount}
     data-movement-meta={movementMeta}

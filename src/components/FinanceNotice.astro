@@ -1,7 +1,8 @@
 ---
+import { randomUUID } from 'node:crypto';
 import { getLocale, createTranslator } from '../i18n/index.js';
 const t = createTranslator(getLocale(Astro));
-const { code, undoId = '', undoMs = 0, returnTo } = Astro.props;
+const { undoVersion = '', undoAccount = '', code, undoId = '', undoMs = 0, returnTo } = Astro.props;
 const labels = {
   creado: 'notice.created',
   editado: 'notice.updated',
@@ -19,6 +20,7 @@ const initialSeconds = Math.max(1, Math.ceil(durationMs / 1000));
     <span class="notice-text" role="status" aria-live="polite" data-i18n={message}>{t(message)}</span>
     {undoMs > 0 && <span class="notice-countdown" data-undo-seconds aria-hidden="true">{initialSeconds}s</span>}
     {undoMs > 0 && <form action="/api/movimientos" method="post" data-mutation data-undo-ms={undoMs} class="notice-undo-form">
+      <input type="hidden" name="version" value={undoVersion} /><input type="hidden" name="original_account" value={undoAccount} /><input type="hidden" name="mutation_id" value={randomUUID()} />
       <input type="hidden" name="action" value="deshacer" />
       <input type="hidden" name="id" value={undoId} />
       <input type="hidden" name="returnTo" value={returnTo} />

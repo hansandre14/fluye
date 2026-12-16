@@ -104,7 +104,7 @@ if (form instanceof HTMLFormElement) {
 for (const tab of document.querySelectorAll('[data-settings-tab]')) {
   tab.addEventListener('click', () => {
     for (const other of document.querySelectorAll('[data-settings-tab]')) {
-      other.setAttribute('aria-pressed', String(other === tab));
+      other.removeAttribute('aria-pressed');
       other.setAttribute('aria-selected',String(other===tab));other.tabIndex=other===tab?0:-1;
     }
     for (const section of document.querySelectorAll('[data-settings-section]')) {

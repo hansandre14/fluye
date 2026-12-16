@@ -1,4 +1,4 @@
-import {interpretSpokenMovement} from '../lib/spokenFinance.js';
+﻿import {interpretSpokenMovement} from '../lib/spokenFinance.js';
 import { setText, translateMessage } from '../i18n/client.js';
 import { categoryKey } from '../i18n/index.js';
 import { cents, dateLabel } from '../lib/finance.js';
@@ -533,6 +533,10 @@ if (entry instanceof HTMLFormElement) {
   setMovementMode = (movement = null) => {
     if (title) setText(title, movement ? 'movement.editTitle' : 'movement.createTitle');
     saveKey = movement ? 'movement.saveChanges' : 'movement.saveMovement';
+    entry.elements.namedItem('version').value=movement?.version ?? '';
+    entry.elements.namedItem('original_account').value=movement?.account ?? entry.dataset.account;
+    entry.elements.namedItem('mutation_id').value=crypto.randomUUID();
+    entry.querySelector('[data-conflict-review]')?.remove();
     action.value = movement ? 'editar' : 'crear';
     id.value = movement ? movement.id : crypto.randomUUID();
     kind.value = movement ? movement.kind : 'gasto';
@@ -554,7 +558,7 @@ if (entry instanceof HTMLFormElement) {
 
   entry.addEventListener('input', () => {
     checkEntry();
-    void saveDraftOffline({
+    if (action.value === 'crear') void saveDraftOffline({
       amount: amount.value,
       concept: concept.value,
       category: category.value,
@@ -628,6 +632,10 @@ for (const button of document.querySelectorAll('[data-open-dialog]')) {
     }
     if (button.dataset.movementId) {
       dialog.querySelector('input[name="id"]').value = button.dataset.movementId;
+      dialog.querySelector('[name=version]').value=button.dataset.movementVersion;
+      dialog.querySelector('[name=original_account]').value=button.dataset.movementAccount;
+      dialog.querySelector('[name=mutation_id]').value=crypto.randomUUID();
+      dialog.querySelector('[data-conflict-review]')?.remove();
       dialog.querySelector('[data-delete-name]').textContent = button.dataset.movementName;
       const preview = { '[data-delete-meta]': button.dataset.movementMeta, '[data-delete-amount]': button.dataset.movementAmount, '[data-delete-initial]': button.dataset.movementName?.trim().charAt(0).toUpperCase() };
       for (const [selector, value] of Object.entries(preview)) {
@@ -720,7 +728,10 @@ for (const form of document.querySelectorAll('[data-mutation]')) {
         return;
       }
       triggerSignature('error');
-      if (result.message) {
+      if(response.status===409 && result.code==='MOVEMENT_CONFLICT') showMovementConflict(form,result);
+      if (result.messageKey) {
+        setText(error,result.messageKey);
+      } else if (result.message) {
         delete error.dataset.i18n;
         delete error.dataset.i18nParams;
         error.dataset.serverMessage = result.message;
@@ -791,11 +802,15 @@ function showSkeletonScreen() {
   const sk = document.querySelector('[data-skeleton-screen]');
   const content = document.querySelector('[data-skeleton-content]');
   if (sk) sk.hidden = false;
-  if (content) content.classList.add('is-skeleton-loading');
+  if (content) { content.classList.add('is-skeleton-loading'); content.setAttribute('aria-busy','true'); }
 }
+function resetSkeletonScreen(){document.querySelector('[data-skeleton-screen]')?.setAttribute('hidden','');const content=document.querySelector('[data-skeleton-content]');content?.classList.remove('is-skeleton-loading');content?.removeAttribute('aria-busy');}
+window.addEventListener('pageshow',resetSkeletonScreen);
+window.addEventListener('online',resetSkeletonScreen);
+window.addEventListener('offline',resetSkeletonScreen);
 for (const navLink of document.querySelectorAll('.pagination a, .account-switch a, .finance-nav a, .active-filters a')) {
   navLink.addEventListener('click', (event) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (event.defaultPrevented || event.button !== 0 || navLink.target === '_blank' || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     showSkeletonScreen();
   });
 }
@@ -806,6 +821,28 @@ if (filterForm instanceof HTMLFormElement) {
 
 for (const toast of document.querySelectorAll('[data-notice-toast]')) {
   const duration = Math.max(1000, Number(toast.dataset.durationMs) || 4000);
+  const nav = document.querySelector('.finance-nav');
+  const assistant = document.querySelector('.voice-assistant');
+  const assistantBottom = assistant?.style.bottom || '';
+  const baseBottom = parseFloat(getComputedStyle(toast).bottom) || 0;
+  const placeNotice = () => {
+    if (toast.hidden) return;
+    const navTop = nav?.getBoundingClientRect().top ?? innerHeight;
+    const bottom = Math.max(baseBottom, innerHeight - navTop + 12);
+    toast.style.bottom = bottom + 'px';
+    if (assistant) {
+      assistant.style.bottom = assistantBottom;
+      const a = assistant.getBoundingClientRect(), b = toast.getBoundingClientRect();
+      if (a.left < b.right && a.right > b.left) {
+        assistant.style.bottom = Math.max(parseFloat(getComputedStyle(assistant).bottom) || 0, bottom + toast.offsetHeight + 12) + 'px';
+      }
+    }
+  };
+  const floatingObserver = new ResizeObserver(placeNotice);
+  floatingObserver.observe(toast); if (nav) floatingObserver.observe(nav);
+  window.addEventListener('resize', placeNotice);
+  document.fonts.ready.then(placeNotice); placeNotice();
+
   const secondsBadge = toast.querySelector('[data-undo-seconds]');
   const closeBtn = toast.querySelector('[data-close-notice]');
   const cleanUrl = () => {
@@ -828,7 +865,7 @@ for (const toast of document.querySelectorAll('[data-notice-toast]')) {
   const dismiss = () => {
     if (intervalId) window.clearInterval(intervalId);
     toast.classList.add('is-hiding');
-    window.setTimeout(() => { toast.hidden = true; }, 220);
+    window.setTimeout(() => { toast.hidden = true; floatingObserver.disconnect(); window.removeEventListener('resize',placeNotice); if(assistant)assistant.style.bottom=assistantBottom; }, 220);
   };
   const timeoutId = window.setTimeout(dismiss, duration);
   if (closeBtn) {
@@ -904,3 +941,27 @@ if (entry && !(entry.closest('#movement-dialog') instanceof HTMLDialogElement)) 
     target?.focus();
   }
 }
+
+const profileLink=document.querySelector('.profile-avatar-trigger');
+if(profileLink){const initials=profileLink.querySelector('.finance-avatar')?.textContent.trim();if(initials)profileLink.setAttribute('aria-label',initials+'. '+profileLink.getAttribute('aria-label'));}
+
+// Preserve the draft in the existing form. Review never changes its version or fields.
+function showMovementConflict(form,result) {
+  form.querySelector('[data-conflict-review]')?.remove();
+  const box=document.createElement('div');box.dataset.conflictReview='';
+  const button=document.createElement('button');button.type='button';button.className='finance-link';setText(button,'conflict.review');
+  const current=document.createElement('p');current.setAttribute('role','status');current.setAttribute('aria-live','polite');
+  button.addEventListener('click',async()=>{
+    button.disabled=true;
+    try {
+      const response=await fetch(result.currentUrl,{cache:'no-store',signal:AbortSignal.timeout(8000)});
+      if(!response.ok){setText(current,'conflict.unavailable');return;}
+      const {movement:m}=await response.json();
+      // textContent only: concept and note are untrusted user text.
+      current.textContent=[m.concept,(m.amount/100).toFixed(2)+' PEN',m.category,m.date,m.note,'v'+m.version].join(' · ');
+    } catch {setText(current,'feedback.connectionFailed');}
+    finally {button.disabled=false;}
+  });
+  box.append(button,current);form.querySelector('[data-form-error]').after(box);
+}
+

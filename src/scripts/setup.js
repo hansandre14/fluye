@@ -107,7 +107,11 @@ if (dialog) {
       confirm.setCustomValidity('');
       return setFieldState(confirm, 'setup-confirm-feedback', 'setup-confirm-check');
     }
-    if (!val || val !== password.value) {
+    if (!val || !password.value) {
+      confirm.setCustomValidity(t('auth.enterPassword'));
+      return setFieldState(confirm, 'setup-confirm-feedback', 'setup-confirm-check', t('auth.enterPassword'));
+    }
+    if (val !== password.value) {
       confirm.setCustomValidity(t('auth.mismatch'));
       return setFieldState(confirm, 'setup-confirm-feedback', 'setup-confirm-check', t('auth.mismatch'));
     }
@@ -130,13 +134,22 @@ if (dialog) {
   togglePwd?.addEventListener('click', () => {
     const showing = password.type === 'password';
     password.type = showing ? 'text' : 'password';
-    confirm.type = showing ? 'text' : 'password';
     setText(togglePwd, showing ? 'auth.hide' : 'auth.show');
     togglePwd.setAttribute('aria-pressed', String(showing));
   });
 
   document.querySelectorAll('[data-open-setup]').forEach((button) => button.addEventListener('click', () => dialog.showModal()));
-  document.querySelector('#setup-cancel').addEventListener('click', () => dialog.close());
+  function discardRegistration() {
+    if (saving) return;
+    form.reset(); password.type = confirm.type = 'password'; confirm.setCustomValidity('');
+    for (const input of form.querySelectorAll('input')) input.removeAttribute('aria-invalid');
+    for (const feedback of form.querySelectorAll('.field-feedback')) feedback.hidden = true;
+    for (const check of form.querySelectorAll('.field-check')) check.hidden = true;
+    for (const button of [togglePwd, document.querySelector('#toggle-setup-confirm')]) { if(button){setText(button,'auth.show');button.setAttribute('aria-pressed','false');} }
+    validatePassword(false); status.hidden = true; dialog.close();
+  }
+  document.querySelector('#toggle-setup-confirm')?.addEventListener('click', event => {const showing=confirm.type==='password';confirm.type=showing?'text':'password';setText(event.currentTarget,showing?'auth.hide':'auth.show');event.currentTarget.setAttribute('aria-pressed',String(showing));});
+  document.querySelector('#setup-cancel').addEventListener('click', discardRegistration);
   document.addEventListener('fluye:languagechange', () => { if (confirm.value) validateConfirm(true); });
   dialog.addEventListener('cancel', (event) => { if (saving) event.preventDefault(); });
 

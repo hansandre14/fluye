@@ -64,3 +64,5 @@ document.addEventListener('click', async (event) => {
 window.addEventListener('appinstalled', () => { installPrompt = null; window.__fluyeDeferredPrompt = null; syncInstallButtons(); });
 standalone.addEventListener('change', syncInstallButtons);
 syncInstallButtons();
+
+window.addEventListener('fluye:install-consumed',()=>{installPrompt=null;window.__fluyeDeferredPrompt=null;syncInstallButtons();});

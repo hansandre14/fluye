@@ -67,6 +67,7 @@ function scheduleBackup(pool){
 }
 
 export function databaseConfig() {
+  if (loadEnvironment().FLUYE_QA_ONLY === '1' && (!/^fluye_(eval|funcional)_20261214(?:_retry[0-9]+)?_pruebas$/.test(loadEnvironment().FLUYE_MYSQL_DATABASE || '') || !['127.0.0.1','localhost'].includes(loadEnvironment().FLUYE_MYSQL_HOST))) throw Error('QA database isolation guard');
   const env = loadEnvironment();
   if (env.NODE_ENV === 'production' && ['FLUYE_MYSQL_HOST', 'FLUYE_MYSQL_USER', 'FLUYE_MYSQL_PASSWORD', 'FLUYE_MYSQL_DATABASE'].some((key) => !env[key])) throw Error('Configura las credenciales MySQL de produccion.');
   return {
@@ -109,6 +110,9 @@ export async function database() {
         for (const [column,definition] of Object.entries({email_verified_at:'BIGINT NULL',verification_required:'TINYINT UNSIGNED NOT NULL DEFAULT 0',is_demo:'TINYINT UNSIGNED NOT NULL DEFAULT 0'})) {
           await pool.query(`ALTER TABLE users ADD COLUMN ${column} ${definition}`).catch(error=>{if(error.code!=='ER_DUP_FIELDNAME')throw error;});
         }
+        for (const [column, definition] of Object.entries({version:'INT UNSIGNED NOT NULL DEFAULT 1',last_mutation:'CHAR(36) NULL'})) {
+          await pool.query(`ALTER TABLE movements ADD COLUMN ${column} ${definition}`).catch(error => { if(error.code!=='ER_DUP_FIELDNAME') throw error; });
+        }
         await importLegacyAndBackup(pool, config);
         return pool;
       } catch (error) {
@@ -134,12 +138,13 @@ export async function one(sql, parameters = [], connection) {
   return (await query(sql, parameters, connection))[0];
 }
 
-export async function transaction(work,{backup=true}={}) {
+export async function transaction(work,{backup=true,isolation,retries=2}={}) {
   const db = await database();
   const connection = await db.getConnection();
   try {
     for (let attempt = 0; ; attempt++) {
       try {
+        if(isolation){if(isolation!=='READ COMMITTED')throw Error('Unsupported transaction isolation');await connection.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');}
         await connection.beginTransaction();
         const result = await work(connection);
         await connection.commit();
@@ -148,8 +153,8 @@ export async function transaction(work,{backup=true}={}) {
       } catch (error) {
         await connection.rollback().catch(() => {});
         // Solo repetir transacciones SQL cuya ejecucion se ha revertido por bloqueo.
-        if (attempt >= 2 || !['ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT'].includes(error.code)) throw error;
-        await new Promise(resolve => setTimeout(resolve, 25 * (attempt + 1)));
+        if (attempt >= Math.min(5,Math.max(0,retries)) || !['ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT'].includes(error.code)) throw error;
+        await new Promise(resolve => setTimeout(resolve, 25 * (2 ** attempt) + Math.floor(Math.random() * 25)));
       }
     }
   } finally { connection.release(); }

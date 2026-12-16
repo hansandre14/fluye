@@ -1,12 +1,12 @@
 import { query } from './database.js';
 import { today, CATEGORIES } from '../lib/finance.js';
 
-export async function monthlyBudgets(userId, account) {
+export async function monthlyBudgets(userId, account, connection) {
   const date = today();
   const period = date.slice(0, 7);
   const [budgets, expenses] = await Promise.all([
-    query('SELECT category, amount FROM category_budgets WHERE user_id=? AND account=? AND period=?', [userId, account, period]),
-    query("SELECT category, SUM(amount) AS spent FROM movements WHERE user_id=? AND account=? AND kind='gasto' AND deleted_at IS NULL AND date BETWEEN ? AND ? GROUP BY category", [userId, account, period + '-01', date]),
+    query('SELECT category, amount FROM category_budgets WHERE user_id=? AND account=? AND period=?', [userId, account, period], connection),
+    query("SELECT category, SUM(amount) AS spent FROM movements WHERE user_id=? AND account=? AND kind='gasto' AND deleted_at IS NULL AND date BETWEEN ? AND ? GROUP BY category", [userId, account, period + '-01', date], connection),
   ]);
   const limits = new Map(budgets.map(row => [row.category, Number(row.amount)]));
   const spent = new Map(expenses.map(row => [row.category, Number(row.spent)]));

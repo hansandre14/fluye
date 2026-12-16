@@ -1,6 +1,9 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Brand from '../components/Brand.astro';
+import {currentUser} from '../server/auth.js';
+const user=Astro.locals.user??await currentUser(Astro);
+const returnTo=user?(user.role==='admin'?'/admin':'/dashboard'):'/';
 
 Astro.response.headers.set('Cache-Control', 'no-store');
 const appOrigin = Astro.url.origin;
@@ -10,8 +13,8 @@ const appOrigin = Astro.url.origin;
     <header class="install-topbar">
       <Brand />
       <div class="install-top-actions">
-        <a class="back-nav-link" href="/dashboard" style="margin-bottom:0;">← Volver</a>
-        <a class="finance-pill" href="/dashboard">Ir a mi panel</a>
+        <a class="back-nav-link" href={returnTo} style="margin-bottom:0;">← Volver</a>
+        <a class="finance-pill" href={returnTo}>{user?'Ir a mi panel':'Ir al inicio'}</a>
       </div>
     </header>
 
@@ -33,10 +36,10 @@ const appOrigin = Astro.url.origin;
 
       <div class="install-progress-box" data-install-progress hidden>
         <div class="install-progress-head">
-          <strong data-install-stage>Preparando instalación…</strong>
-          <span data-install-percent>0%</span>
+          <strong data-install-stage role="status" aria-live="polite">Preparando instalación…</strong>
+          
         </div>
-        <div class="install-progress-track">
+        <div class="install-progress-track" hidden>
           <div class="install-progress-fill" data-install-bar style="width: 0%"></div>
         </div>
       </div>
@@ -71,38 +74,24 @@ const appOrigin = Astro.url.origin;
     const barEl = document.querySelector('[data-install-bar]');
     const guideEl = document.querySelector('[data-install-guide]');
 
-    let running = false;
-
+    let running = false, isInstalled = false;
+    const standalone=window.matchMedia('(display-mode: standalone)');
+    const state=(text,manual=false)=>{if(progressBox)progressBox.hidden=false;if(stageEl)stageEl.textContent=text;if(guideEl)guideEl.hidden=!manual;};
+    const installed=()=>{isInstalled=true;state('Instalación de Fluye confirmada por el navegador.');if(installBtn instanceof HTMLButtonElement)installBtn.disabled=true;};
+    if(standalone.matches||navigator.standalone===true)installed();
+    window.addEventListener('appinstalled',installed);
+    standalone.addEventListener('change',()=>{if(standalone.matches)installed();});
     installBtn?.addEventListener('click', async () => {
-      if (running) return;
-      running = true;
-
-      const deferred = window.__fluyeDeferredPrompt;
-      if (deferred) {
-        try {
-          await deferred.prompt();
-          const choice = await deferred.userChoice;
-          window.__fluyeDeferredPrompt = null;
-          if (choice?.outcome === 'accepted') {
-            if (progressBox) progressBox.hidden = false;
-            if (stageEl) stageEl.textContent = '✓ Fluye instalada correctamente';
-            if (percentEl) percentEl.textContent = '100%';
-            if (barEl instanceof HTMLElement) barEl.style.width = '100%';
-            running = false;
-            return;
-          }
-        } catch {}
-      }
-
-      if (progressBox) progressBox.hidden = false;
-      for (const pct of [35, 75, 100]) {
-        if (percentEl) percentEl.textContent = `${pct}%`;
-        if (barEl instanceof HTMLElement) barEl.style.width = `${pct}%`;
-        await new Promise((r) => window.setTimeout(r, 220));
-      }
-      if (stageEl) stageEl.textContent = 'Completa la instalación desde tu navegador';
-      if (guideEl) guideEl.hidden = false;
-      running = false;
+      if(running)return;
+      const deferred=window.__fluyeDeferredPrompt;
+      if(!deferred){state('Completa la instalación desde el menú de tu navegador.',true);return;}
+      running=true;if(installBtn instanceof HTMLButtonElement)installBtn.disabled=true;
+      state('Abriendo la instalación del navegador…');
+      try{
+        await deferred.prompt();const choice=await deferred.userChoice;
+        if(!isInstalled)state(choice?.outcome==='accepted'?'Solicitud aceptada. Esperando confirmación del navegador.':'Instalación cancelada. Puedes volver a intentarlo desde el navegador.',choice?.outcome!=='accepted');
+      }catch{state('No se pudo abrir la instalación. Utiliza el menú de tu navegador.',true);}
+      finally{window.__fluyeDeferredPrompt=null;window.dispatchEvent(new CustomEvent('fluye:install-consumed'));running=false;if(installBtn instanceof HTMLButtonElement)installBtn.disabled=isInstalled||standalone.matches||navigator.standalone===true;}
     });
   </script>
 </BaseLayout>

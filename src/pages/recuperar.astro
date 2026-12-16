@@ -15,15 +15,16 @@ Astro.response.headers.set('Referrer-Policy','no-referrer');
   <p class="status-message recovery-status" role="status" aria-live="polite" data-recovery-status hidden></p>
   <form method="post" action="/api/auth/recuperar" data-recovery-stage="email" novalidate>
    <header class="recovery-form-heading"><Art id="recovery-email-art" class="recovery-card-art"/><h2 data-stage-heading tabindex="-1" data-i18n="recovery.title">{t('recovery.title')}</h2><p data-i18n="recovery.emailDescription">{t('recovery.emailDescription')}</p></header>
-   <div class="field"><label for="recovery-email"><Icon name="mail"/><span data-i18n="auth.email">{t('auth.email')}</span></label><input id="recovery-email" name="email" type="email" autocomplete="email" maxlength="254" required placeholder={t('auth.emailPlaceholder')} data-i18n-placeholder="auth.emailPlaceholder" /></div>
+   <div class="field"><label for="recovery-email"><Icon name="mail"/><span data-i18n="auth.email">{t('auth.email')}</span></label><input id="recovery-email" name="email" type="email" autocomplete="email" maxlength="254" required aria-describedby="recovery-email-error" placeholder={t('auth.emailPlaceholder')} data-i18n-placeholder="auth.emailPlaceholder" /></div>
    <button class="recovery-primary" type="submit"><Icon name="send"/><span data-submit-label data-i18n="recovery.send">{t('recovery.send')}</span></button>
-   <aside class="recovery-info"><Icon name="info"/><p data-i18n="recovery.inboxHint">{t('recovery.inboxHint')}</p></aside>
+   <p id="recovery-email-error" class="field-feedback" role="alert" hidden></p>
+   <div class="recovery-info"><Icon name="info"/><p data-i18n="recovery.inboxHint">{t('recovery.inboxHint')}</p></div>
   </form>
   <form method="post" action="/api/auth/verificar-codigo" data-recovery-stage="code" hidden novalidate>
    <header class="recovery-form-heading"><Art id="recovery-code-art" class="recovery-card-art"/><h2 tabindex="-1" data-stage-heading data-i18n="recovery.enterCode">{t('recovery.enterCode')}</h2><p class="recovery-destination" data-code-destination></p></header>
    <fieldset class="recovery-code-field"><legend class="visually-hidden" data-i18n="recovery.codeLabel">{t('recovery.codeLabel')}</legend>
     <input id="recovery-code" name="code" type="hidden" />
-    <div class="recovery-code-boxes">{Array.from({length:6},(_,index)=><input type="text" data-code-digit={index} inputmode="numeric" autocomplete={index===0?'one-time-code':'off'} maxlength={index===0?6:1} aria-label={t('recovery.digitLabel',{position:index+1})} data-i18n-aria-label="recovery.digitLabel" data-i18n-params={JSON.stringify({position:index+1})} aria-describedby="recovery-code-help" spellcheck="false" />)}</div>
+    <div class="recovery-code-boxes">{Array.from({length:6},(_,index)=><input type="text" data-code-digit={index} inputmode="numeric" autocomplete={index===0?'one-time-code':'off'} maxlength={6} aria-label={t('recovery.digitLabel',{position:index+1})} data-i18n-aria-label="recovery.digitLabel" data-i18n-params={JSON.stringify({position:index+1})} aria-describedby="recovery-code-help" spellcheck="false" />)}</div>
     <p id="recovery-code-help" class="recovery-help" data-i18n="recovery.codeHelp">{t('recovery.codeHelp')}</p>
    </fieldset>
    <button class="recovery-primary" type="submit"><Icon name="shield"/><span data-submit-label data-i18n="recovery.verify">{t('recovery.verify')}</span></button>

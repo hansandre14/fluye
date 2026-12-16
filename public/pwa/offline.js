@@ -1,3 +1,4 @@
+import {computeOfflineData} from './offline-model.js';
 import {localize,localizeOfflineUI} from './locale.js';
 import { activeUser, getRecord, putSnapshot, enqueue, removePending, sync, offlineStatus, unlockOffline, lockUser } from './lite-store.js';
 
@@ -21,6 +22,7 @@ const pathViewMap = {
 if (pathViewMap[location.pathname]) currentView = pathViewMap[location.pathname];
 
 const money = (cents) => {
+  if (cents === null) return '—';
   if (hidden) return 'S/ •••••';
   return new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(Number(cents || 0) / 100);
 };
@@ -69,63 +71,7 @@ function switchView(view) {
   }
 }
 
-function computeLiveData() {
-  const base = record.snapshot.accounts[account];
-  const pending = (record.pending || []).filter((p) => p.account === account);
-  const todayStr = today();
-  const monthPrefix = todayStr.slice(0, 7);
-
-  let deltaBalance = 0;
-  let deltaIncome = 0;
-  let deltaExpenses = 0;
-  let deltaToday = 0;
-  const groupMap = new Map((base.summary.groups || []).map((g) => [g.category, Number(g.amount || 0)]));
-  const budgetMap = new Map((base.budgets?.rows || []).map((b) => [b.category, { ...b }]));
-
-  const pendingNormalized = pending.map((p) => {
-    const cents = Math.round(Number(String(p.amount).replace(',', '.')) * 100);
-    const isIncome = p.kind === 'ingreso';
-    deltaBalance += isIncome ? cents : -cents;
-    if (String(p.date || '').startsWith(monthPrefix)) {
-      if (isIncome) deltaIncome += cents;
-      else {
-        deltaExpenses += cents;
-        groupMap.set(p.category, (groupMap.get(p.category) || 0) + cents);
-        if (budgetMap.has(p.category)) {
-          budgetMap.get(p.category).spent += cents;
-        }
-      }
-    }
-    if (!isIncome && p.date === todayStr) deltaToday += cents;
-    return { ...p, amount: cents, pending: true };
-  });
-
-  const limit = Number(base.summary.limit || 0);
-  const todaySpent = Number(base.summary.todaySpent || 0) + deltaToday;
-  const available = Math.max(0, limit - todaySpent);
-  const balance = Number(base.summary.balance || 0) + deltaBalance;
-  const income = Number(base.summary.income || 0) + deltaIncome;
-  const expenses = Number(base.summary.expenses || 0) + deltaExpenses;
-
-  const groups = [...groupMap.entries()]
-    .map(([category, amount]) => ({ category, amount }))
-    .sort((a, b) => b.amount - a.amount);
-
-  const allMovements = [...pendingNormalized.reverse(), ...(base.rows || [])];
-
-  return {
-    pendingCount: pending.length,
-    limit,
-    todaySpent,
-    available,
-    balance,
-    income,
-    expenses,
-    groups,
-    budgets: [...budgetMap.values()],
-    allMovements,
-  };
-}
+function computeLiveData() { return computeOfflineData(record, account, today()); }
 
 function makeMovementItem(row, allowDeletePending = false) {
   const li = document.createElement('li');
@@ -234,7 +180,7 @@ function render() {
   $('#offline-subtitle').textContent = isPro
     ? `Así va tu negocio hoy · ${today().split('-').reverse().join('/')}`
     : `Así va tu alcancía personal hoy · ${today().split('-').reverse().join('/')}`;
-  $('#identity').textContent = `Copia: ${new Date(snap.downloadedAt).toLocaleString('es-PE')}`;
+  $('#identity').textContent = `Copia: ${new Date(snap.downloadedAt).toLocaleString('es-PE',{timeZone:'America/Lima'})}`;
   $('#offline-avatar').textContent = initials;
 
   for (const btn of document.querySelectorAll('[data-offline-account]')) {
@@ -242,6 +188,7 @@ function render() {
   }
 
   const live = computeLiveData();
+  if (!live.sameDay) showStatus(`Copia del ${live.snapshotDate || 'día desconocido'}. Historial local: hasta 300 movimientos por cuenta. Los totales sin datos suficientes se muestran como —; el saldo corresponde a la copia más los pendientes locales.`);
   $('#sync-label').textContent = live.pendingCount > 0 ? `Sincronizar (${live.pendingCount})` : 'Sincronizar';
   const pendingPill = $('#offline-pending-pill');
   if (live.pendingCount > 0) {
@@ -259,7 +206,7 @@ function render() {
     : `Hoy gastaste ${money(live.todaySpent)}`;
 
   const pct = live.limit > 0 ? Math.max(0, Math.min(100, Math.round((live.available / live.limit) * 100))) : 100;
-  $('#hero-progress-wrap').hidden = hidden;
+  $('#hero-progress-wrap').hidden = hidden || live.available === null;
   $('#hero-progress-bar').value = pct;
   $('#hero-progress-pct').textContent = `${pct} % disponible`;
   const overEl = $('#hero-over-limit');
@@ -272,7 +219,7 @@ function render() {
 
   // Metrics
   $('#metric-1-label').textContent = isPro ? 'Resultado del mes' : 'Saldo total';
-  $('#metric-1-value').textContent = money(isPro ? (live.income - live.expenses) : live.balance);
+  $('#metric-1-value').textContent = money(isPro ? (live.income === null || live.expenses === null ? null : live.income - live.expenses) : live.balance);
   $('#metric-1-hint').textContent = isPro ? 'Ingresos menos costos del mes' : 'Ingresos menos gastos acumulados';
   $('#metric-2-label').textContent = isPro ? 'Ingresos / Ventas' : 'Ingresos';
   $('#metric-2-value').textContent = money(live.income);
@@ -285,6 +232,7 @@ function render() {
   envList.replaceChildren();
   const topGroups = live.groups.slice(0, 4);
   $('#envelopes-empty').hidden = topGroups.length > 0;
+  if (!live.sameMonth) $('#envelopes-empty').textContent = 'Sin totales actuales: sincroniza la copia del mes anterior.';
   topGroups.forEach((g, i) => {
     const li = document.createElement('li');
     li.className = 'envelope-' + i;
@@ -514,9 +462,16 @@ window.addEventListener('online', () => {
 window.addEventListener('offline', render);
 
 // Decryption requires local consent and a key held only in memory.
-function locked(message){if(record){record=null;location.reload();return;}record=null;$('#app').hidden=true;$('#offline-greeting').textContent='Copia privada';$('#identity').textContent='Copia bloqueada';$('#offline-unlock').hidden=false;showStatus(message||'Introduce tu clave local para continuar.');}
+function locked(message){$('#app').hidden=true;if(record){record=null;location.reload();return;}record=null;$('#app').hidden=true;$('#offline-greeting').textContent='Copia privada';$('#identity').textContent='Copia bloqueada';$('#offline-unlock').hidden=false;showStatus(message||'Introduce tu clave local para continuar.');}
 $('#offline-unlock-form').addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget;if(!form.reportValidity())return;const button=form.querySelector('button'),error=$('#offline-unlock-error');button.disabled=true;error.hidden=true;try{await unlockOffline(userId,form.elements.password.value);form.reset();$('#offline-unlock').hidden=true;await refresh();categories();$('#entry [name=date]').value=today();$('#entry [name=date]').max=today();switchView(currentView);}catch(e){error.textContent=e.message;error.hidden=false;}finally{button.disabled=false;}});
 setInterval(async()=>{if(!userId||!record)return;try{await getRecord(userId);}catch(error){locked(error.message);}},5000);
 (async()=>{if('serviceWorker'in navigator&&window.isSecureContext)navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>{});try{userId=await activeUser();if(!userId){render();showStatus('Autoriza y prepara una copia desde Configuración con conexión.');return;}await refresh();if(navigator.onLine)await fetchSnapshotIfOnline();if(record?.snapshot){categories();$('#entry [name=date]').value=today();$('#entry [name=date]').max=today();$('#entry-account').value=account;switchView(currentView);}}catch(error){locked(error.message);}})();
 
 let localeRefresh=false;new MutationObserver(()=>{if(localeRefresh)return;localeRefresh=true;queueMicrotask(()=>{localeRefresh=false;localizeOfflineUI();});}).observe(document.body,{childList:true,characterData:true,subtree:true});localizeOfflineUI();
+
+let renderedCivilDate=today();
+function refreshCalendar(){const date=today();if(date!==renderedCivilDate){renderedCivilDate=date;if(record)render();}}
+setInterval(refreshCalendar,30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshCalendar();});
+
+window.addEventListener('fluye:offline-locked',event=>{if(event.detail?.userId===userId)locked();});

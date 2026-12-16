@@ -24,6 +24,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 const user = Astro.locals.user ?? await currentUser(Astro);
 if (!user) return Astro.redirect('/login');
 
+const needsVerification = !verifiedEmail(user) && !emailVerificationExempt(user);
 const isAdmin = user.role === 'admin';
 const account = accountFrom(Astro.url.searchParams.get('cuenta'));
 const hidden = privacyMode(Astro.cookies);
@@ -66,7 +67,8 @@ const _ui=_uiTranslator(_uiLocale(Astro));
       </header>
 
       <div class="admin-title-block">
-        <h1><UiText k="ui.text_56f402e9086a" /></h1>
+        {needsVerification&&<p role="status"><a href="/verificar-correo"><UiText k="ui.text_e4c364e3be4d" /></a></p>}
+      <h1><UiText k="ui.text_56f402e9086a" /></h1>
         <p><UiText k="ui.text_ef696e5492b3" /></p>
       </div>
 
@@ -74,7 +76,7 @@ const _ui=_uiTranslator(_uiLocale(Astro));
         <aside class="settings-sidebar">
           <nav class="finance-card" role="tablist" aria-orientation="vertical" aria-label={_ui('ui.text_c2e2b8239ac8')} data-i18n-aria-label="ui.text_c2e2b8239ac8">
             {tabs.map(([key, label]) => (
-              <button type="button" data-settings-tab={key} id={'settings-tab-'+key} role="tab" aria-controls={'settings-panel-'+key} aria-selected={String(key==='profile')} tabindex={key==='profile'?0:-1} aria-pressed={String(key === 'profile')}><UiIcon name={({profile:"user",account:"wallet",notifications:"bell",security:"shield",currency:"coins",data:"lock"})[key]} /><UiText k={label} /></button>
+              <button type="button" data-settings-tab={key} id={'settings-tab-'+key} role="tab" aria-controls={'settings-panel-'+key} aria-selected={String(key==='profile')} tabindex={key==='profile'?0:-1}><UiIcon name={({profile:"user",account:"wallet",notifications:"bell",security:"shield",currency:"coins",data:"lock"})[key]} /><UiText k={label} /></button>
             ))}
           </nav>
           <form action="/api/auth/logout" method="post" class="settings-logout">
@@ -82,7 +84,7 @@ const _ui=_uiTranslator(_uiLocale(Astro));
           </form>
         </aside>
 
-        <div class="finance-card settings-content">
+        <div class="finance-card settings-content">{needsVerification&&<p role="status"><a href="/verificar-correo"><UiText k="ui.text_e4c364e3be4d" /></a></p>}
           <section data-settings-section="profile" role="tabpanel" id="settings-panel-profile" aria-labelledby="settings-tab-profile">
             <h2 class="settings-section-heading"><UiIcon name="user" /><UiText k="ui.text_00d551e63dd5" /></h2><p class="settings-section-intro"><UiText k="ui.text_36281d84457d" /></p>
             <form action="/api/perfil" method="post" data-profile-form>
@@ -169,7 +171,7 @@ const _ui=_uiTranslator(_uiLocale(Astro));
       <aside class="settings-sidebar">
         <nav class="finance-card" role="tablist" aria-orientation="vertical" aria-label={_ui('ui.text_c2e2b8239ac8')} data-i18n-aria-label="ui.text_c2e2b8239ac8">
           {tabs.map(([key, label]) => (
-            <button type="button" data-settings-tab={key} id={'settings-tab-'+key} role="tab" aria-controls={'settings-panel-'+key} aria-selected={String(key==='profile')} tabindex={key==='profile'?0:-1} aria-pressed={String(key === 'profile')}><UiIcon name={({profile:"user",account:"wallet",notifications:"bell",security:"shield",currency:"coins",data:"lock"})[key]} /><UiText k={label} /></button>
+            <button type="button" data-settings-tab={key} id={'settings-tab-'+key} role="tab" aria-controls={'settings-panel-'+key} aria-selected={String(key==='profile')} tabindex={key==='profile'?0:-1}><UiIcon name={({profile:"user",account:"wallet",notifications:"bell",security:"shield",currency:"coins",data:"lock"})[key]} /><UiText k={label} /></button>
           ))}
         </nav>
         <form action="/api/auth/logout" method="post" class="settings-logout">
@@ -183,7 +185,7 @@ const _ui=_uiTranslator(_uiLocale(Astro));
         </article>
       </aside>
 
-      <div class="finance-card settings-content">
+      <div class="finance-card settings-content">{needsVerification&&<p role="status"><a href="/verificar-correo"><UiText k="ui.text_e4c364e3be4d" /></a></p>}
         <section data-settings-section="profile" role="tabpanel" id="settings-panel-profile" aria-labelledby="settings-tab-profile">
           <h2 class="settings-section-heading"><UiIcon name="user" /><UiText k="ui.text_00d551e63dd5" /></h2><p class="settings-section-intro"><UiText k="ui.text_36281d84457d" /></p>
           <form action="/api/perfil" method="post" data-profile-form>
@@ -311,7 +313,7 @@ const _ui=_uiTranslator(_uiLocale(Astro));
           </div>
         </section>
 
-        <section data-settings-section="data" role="tabpanel" id="settings-panel-data" aria-labelledby="settings-tab-data" hidden><OfflinePrivacy />
+        <section data-settings-section="data" role="tabpanel" id="settings-panel-data" aria-labelledby="settings-tab-data" hidden>{needsVerification&&<p role="status"><a href="/verificar-correo"><UiText k="ui.text_e4c364e3be4d" /></a></p>}<OfflinePrivacy />
           <h2 class="settings-section-heading"><UiIcon name="lock" /><UiText k="ui.text_5354abf442c2" /></h2>
           <p><UiText k="ui.text_ed0de364dd3a" /></p>
           <div class="settings-inline-actions settings-downloads">

@@ -22,11 +22,11 @@ const safeReason = error instanceof Error
 
       <h1 id="error-500-title">Tuvimos un inconveniente temporal en el servidor.</h1>
       <p class="error-recovery-lead">
-        {safeReason} Hemos evitado cualquier escritura incompleta para proteger la exactitud de tus cuentas.
+        {safeReason} Revisa tu historial antes de volver a enviar una operación.
       </p>
 
       <div class="error-recovery-diagnostics error-diagnostics-warn" role="alert">
-        <strong>🛡️ Protección transaccional activa:</strong> Ningún monto fue duplicado ni alterado. Puedes reintentar la conexión o volver al panel seguro.
+        <strong>Comprueba el resultado:</strong> No podemos confirmar desde esta pantalla si la última operación se completó. Puedes volver al panel para revisarla.
       </div>
 
       <div class="error-recovery-actions" role="group" aria-label="Acciones de recuperación ante fallo de servidor">

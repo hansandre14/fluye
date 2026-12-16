@@ -53,7 +53,9 @@ if(flow){
   }
   async function requestCode(){
     const requested=emailInput.value.trim().toLowerCase();
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(requested)){show('auth.validEmail');emailInput.focus();return;}
+    const emailError=flow.querySelector('#recovery-email-error');
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(requested)){emailInput.setAttribute('aria-invalid','true');setText(emailError,'auth.validEmail');emailError.hidden=false;emailInput.focus();return;}
+    emailInput.removeAttribute('aria-invalid');emailError.hidden=true;
     if(busy)return;busy=true;syncButtons();status.hidden=true;
     const form=flow.querySelector('[data-recovery-stage=email]');form.setAttribute('aria-busy','true');
     const button=form.querySelector('[type=submit]');setButton(button,'recovery.sending');
@@ -81,7 +83,6 @@ if(flow){
       if(value.length>1){fillDigits(value,index);return;}
       input.value=value;collectDigits();if(value&&index<5)digits[index+1].focus();
     });
-    input.addEventListener('paste',event=>{event.preventDefault();fillDigits(event.clipboardData.getData('text'),index);});
     input.addEventListener('keydown',event=>{
       if(event.key==='Backspace'&&!input.value&&index>0){event.preventDefault();digits[index-1].value='';collectDigits();digits[index-1].focus();}
       if(event.key==='ArrowLeft'&&index>0){event.preventDefault();digits[index-1].focus();}

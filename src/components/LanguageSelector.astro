@@ -13,7 +13,7 @@ const t = createTranslator(locale);
   </select>
 
   <details class="lang-dropdown" data-lang-dropdown>
-    <summary class="contrast-toggle lang-trigger" aria-label={t('language.label')} data-i18n-aria-label="language.label">
+    <summary class="contrast-toggle lang-trigger">
       {outlined ? <UiIcon name="globe" size={20} /> : <span aria-hidden="true">🌐</span>}
       <span data-lang-current>{LANGUAGES[locale]}</span>
       <span class="lang-caret" aria-hidden="true">▾</span>

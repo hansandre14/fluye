@@ -137,12 +137,13 @@ const statusMessage = statusKey ? t(statusKey) : '';
       <div class="field">
         <label for="setup-confirm" data-i18n="auth.confirm">{t('auth.confirm')}</label>
         <div class="input-wrap">
-          <input id="setup-confirm" name="confirm" type="password" autocomplete="new-password" placeholder="Repite tu contraseña" minlength="10" maxlength="128" required aria-describedby="setup-confirm-feedback" />
+          <button id="toggle-setup-confirm" class="toggle-pwd-btn" type="button" aria-controls="setup-confirm" aria-pressed="false" data-i18n="auth.show">{t('auth.show')}</button><input id="setup-confirm" name="confirm" type="password" autocomplete="new-password" placeholder="Repite tu contraseña" minlength="10" maxlength="128" required aria-describedby="setup-confirm-feedback" />
           <span id="setup-confirm-check" class="email-check" aria-hidden="true" hidden>✓</span>
         </div>
         <p id="setup-confirm-feedback" class="field-feedback" hidden></p>
       </div>
 
+      <p data-registration-verification data-i18n="ui.text_e4c364e3be4d">{t('ui.text_e4c364e3be4d')}</p>
       <p id="setup-status" class="status-message" role="status" hidden></p>
       <button class="primary-button" type="submit" id="setup-submit" data-i18n="auth.saveAccount">{t('auth.saveAccount')}</button>
       <button class="text-button setup-cancel" type="button" id="setup-cancel" data-i18n="common.cancel">{t('common.cancel')}</button>

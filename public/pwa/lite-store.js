@@ -1,5 +1,12 @@
 const DB='fluye_lite_v1';
 const keys=new Map();
+// Broadcast revocation only: key material never leaves the existing broker.
+const receiveLock=id=>{if(typeof id!=='string')return;keys.delete(id);globalThis.dispatchEvent?.(new CustomEvent('fluye:offline-locked',{detail:{userId:id}}));};
+const lockChannel=typeof BroadcastChannel==='function'?new BroadcastChannel('fluye-lite-lock'):null;
+if(lockChannel)lockChannel.onmessage=event=>receiveLock(event.data?.userId);
+globalThis.addEventListener?.('storage',event=>{if(event.key==='fluye_lite_lock'&&event.newValue){try{receiveLock(JSON.parse(event.newValue).userId);}catch{}}});
+function broadcastLock(id){if(lockChannel)lockChannel.postMessage({userId:id});else try{localStorage.setItem('fluye_lite_lock',JSON.stringify({userId:id,nonce:Date.now()}));localStorage.removeItem('fluye_lite_lock');}catch{}}
+
 const fail=(message,code)=>Object.assign(Error(message),{code});
 async function open(){return new Promise((resolve,reject)=>{const q=indexedDB.open(DB,1);q.onupgradeneeded=()=>q.result.createObjectStore('records');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});}
 async function read(key){const db=await open();try{return await new Promise((resolve,reject)=>{const q=db.transaction('records').objectStore('records').get(key);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});}finally{db.close();}}
@@ -30,7 +37,7 @@ export async function saveDraft(id,draft){await change(id,old=>({...old,draft}))
 export async function getDraft(id){return (await getRecord(id))?.draft||null;}
 export async function clearDraft(id){if((await offlineStatus(id)).consent)await change(id,old=>({...old,draft:null}));}
 export async function enqueue(id,item){if(!id||item.action!=='crear')throw Error('Solo puedes crear movimientos nuevos sin red.');const movement={...item,id:item.id||crypto.randomUUID(),queuedAt:Date.now()};const record=await change(id,old=>({...old,pending:[...(old.pending||[]).filter(p=>p.id!==movement.id),movement]}));return record.pending.at(-1);}
-export async function lockUser(id){keys.delete(id);await broker('CLEAR_LITE_KEY',{userId:id});}
+export async function lockUser(id){keys.delete(id);await broker('CLEAR_LITE_KEY',{userId:id});broadcastLock(id);}
 export async function clearUser(id,{discardPending=false}={}){const status=await offlineStatus(id);if(status.pending&&!discardPending)throw fail('La copia contiene movimientos pendientes. Sincroniza o confirma expresamente su eliminación.','OFFLINE_PENDING');await put('user:'+id,undefined);await lockUser(id);if(await activeUser()===id)await put('active',undefined);}
 export async function removePending(id,movId){if(id&&movId)await change(id,old=>({...old,pending:(old.pending||[]).filter(p=>p.id!==movId)}));}
 export async function sync(id){const work=async()=>{const response=await fetch('/api/offline?identity=1',{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!response.ok){await lockUser(id);throw Error('Conéctate e inicia sesión para sincronizar.');}if((await response.json()).userId!==id){await lockUser(id);throw Error('Inicia sesión con el usuario original de los pendientes.');}let synced=0;for(const item of (await getRecord(id))?.pending||[]){const body=new FormData();for(const [k,v]of Object.entries(item))if(k!=='queuedAt')body.set(k,String(v));const res=await fetch('/api/movimientos',{method:'POST',headers:{Accept:'application/json'},body,signal:AbortSignal.timeout(12000)});if(!res.ok){const data=await res.json().catch(()=>({}));throw Error(data.message||'No se pudo sincronizar. Los pendientes siguen guardados.');}await removePending(id,item.id);synced++;}return {synced};};return navigator.locks?navigator.locks.request('fluye-sync-'+id,work):work();}

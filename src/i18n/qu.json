@@ -306,7 +306,7 @@
     "passwordHelp": "Chunka sanampatapas churay.",
     "confirm": "Pakasqa simiykita yapamanta qelqay",
     "saveAccount": "Cuentayta waqaychay",
-    "accountCreated": "Cuentayki waqaychasqaña kashan. Correoykiwan, pakasqa simiykiwan yaykuy.",
+    "accountCreated": "Cuentayki waqaychasqaña kashan. Correoykiwan, pakasqa simiykiwan yaykuy. Qatipay ñawpaqta correoykita chiqapchay.",
     "passwordReset": "Pakasqa simiyki musoqchasqaña. Musoqwan yaykuy.",
     "enterEmail": "Correo electrónicoykita qelqay.",
     "validEmail": "Allin correo electrónicota qelqay, kayhinata: sutiyki@correo.com.",
@@ -593,8 +593,8 @@
       "DESBLOQUEO_GLOBAL": "Yaykuykuna kichay",
       "DESBLOQUEO_CUENTA": "Yupay kichasqa",
       "CIERRE_SESIONES": "Yaykuykuna wisqay",
-      "RESTRINGIR_CUENTA": "Yupay harkasqa",
-      "SUSPENDER_CUENTA": "Yupay harkasqa",
+      "RESTRINGIR_CUENTA": "Yupay harkasqa (RESTRINGIR_CUENTA)",
+      "SUSPENDER_CUENTA": "Yupay harkasqa (SUSPENDER_CUENTA)",
       "REACTIVAR_CUENTA": "Yupay kichasqa",
       "SMTP_VERIFICADO": "SMTP chiqaqchasqa",
       "SMTP_ERROR": "SMTP pantay",
@@ -796,5 +796,10 @@
   },
   "security": {
     "adminVerificationException": "Correo mana chiqaqchasqa. Kay prueba kamachiqllapaq saqisqa. Kay correowanqa mana contraseña kutichiyta atinkichu."
+  },
+  "conflict": {
+    "changed": "Kay kuyuy huk ventanamanta tikrakurqan utaq qullusqa karqan. Qampa tikrayniykikuna formulariopi kachkanraq, mana qillqasqachu. Musuq kayninta qhawariy manaraq yapamanta allichaspa.",
+    "review": "Kunan kayninta qhawariy, borradorniyta mana tikraspa",
+    "unavailable": "Kay cuentapi kuyuy mana kanñachu. Borradorniyki formulariopi kachkanraq."
   }
 }

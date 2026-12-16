@@ -80,7 +80,7 @@ const smtpCheck=data.infra.mailCheck;
      </tr>)}</tbody>
     </table></div>
     {!data.users.length&&<T k="noUsers" tag="p" class="admin-empty" />}
-    <nav class="admin-pagination" aria-label={t('admin.users')}><T k="range" params={{total:data.usersPage.total,page:data.usersPage.page,pages:data.usersPage.pages}} /><div>{data.usersPage.page>1&&<a class="finance-pill" href={link({pagina:data.usersPage.page-1},'#usuarios')}><T k="previous" /></a>}{data.usersPage.page < data.usersPage.pages&&<a class="finance-pill" href={link({pagina:data.usersPage.page+1},'#usuarios')}><T k="next" /></a>}</div></nav>
+    {data.usersPage.total>0&&<nav class="admin-pagination" aria-label={t('admin.users')}><T k="range" params={{total:data.usersPage.total,page:data.usersPage.page,pages:data.usersPage.pages}} /><div>{data.usersPage.page>1&&<a class="finance-pill" href={link({pagina:data.usersPage.page-1},'#usuarios')}><T k="previous" /></a>}{data.usersPage.page < data.usersPage.pages&&<a class="finance-pill" href={link({pagina:data.usersPage.page+1},'#usuarios')}><T k="next" /></a>}</div></nav>}
    </section>
     <aside class="admin-service-column" aria-label="Herramientas de administración">
     <article class="finance-card admin-panel">
@@ -102,7 +102,7 @@ const smtpCheck=data.infra.mailCheck;
    <section class="admin-methods-section" aria-label={t('admin.methods')}>
     <article class="finance-card admin-panel">
      <T k="methods" tag="h2" /><T k="methodsNote" tag="p" class="admin-panel-sub" />
-     <div class="admin-bars">{Object.entries(data.kpis.channels).map(([method,count])=><div class="admin-bar-row"><div class="admin-bar-head"><T k={method} /><span>{count} · {Math.round(count/totalMov*100)} %</span></div><meter min="0" max={totalMov} value={count} aria-label={t('admin.'+method)}>{count}</meter></div>)}</div>
+     <div class="admin-bars">{Object.entries(data.kpis.channels).map(([method,count])=><div class="admin-bar-row"><div class="admin-bar-head"><T k={method} /><span>{count} · {(count>0&&count<totalMov?count/totalMov*100<0.1?'< 0.1':count/totalMov*100>99.9?'> 99.9':(count/totalMov*100).toFixed(1):count>0?'100':'0')} %</span></div><meter min="0" max={totalMov} value={count} aria-label={t('admin.'+method)}>{count}</meter></div>)}</div>
     </article>   </section>
    <section id="historial" class="finance-card admin-panel">
     <T k="audit" tag="h2" />
@@ -110,14 +110,14 @@ const smtpCheck=data.infra.mailCheck;
      {preserveAudit.map(([name,value])=><input type="hidden" {name} {value} />)}
      <label><T k="auditSearch" /><input type="search" name="historial" value={f.auditQ} maxlength="100" /></label>
      <label><T k="action" /><select name="accion"><option value="" selected={!f.action}>{t('admin.all')}</option>{AUDIT_ACTIONS.map(action=><option value={action} selected={action===f.action}>{t('admin.auditActions.'+action)}</option>)}</select></label>
-     <label><T k="from" /><input type="date" name="desde" value={f.from} /></label>
-     <label><T k="to" /><input type="date" name="hasta" value={f.to} /></label>
+     <label><T k="from" /><input type="date" name="desde" value={f.from} max={f.to||undefined} /></label>
+     <label><T k="to" /><input type="date" name="hasta" value={f.to} min={f.from||undefined} /></label>
      <div class="admin-filter-buttons"><button type="submit" class="finance-pill admin-primary"><T k="apply" /></button><a href={link({historial:null,accion:null,desde:null,hasta:null,histPagina:null},'#historial')}><T k="clear" /></a></div>
     </form>
     {f.invalidRange&&<T k="dateError" tag="p" role="alert" class="admin-result is-error" />}
     <ul class="admin-audit-list">{data.auditLogs.map(log=><li><div><T k={'auditActions.'+log.action} tag="strong" /><span>{log.target_email}</span><T k="auditBy" params={{email:log.admin_email}} tag="small" /></div><time datetime={new Date(Number(log.created_at)).toISOString()}>{formatTs(log.created_at)}</time></li>)}</ul>
-    {!data.auditLogs.length&&<T k="noLogs" tag="p" class="admin-empty" />}
-    <nav class="admin-pagination" aria-label={t('admin.audit')}><T k="range" params={{total:data.auditPage.total,page:data.auditPage.page,pages:data.auditPage.pages}} /><div>{data.auditPage.page>1&&<a class="finance-pill" href={link({histPagina:data.auditPage.page-1},'#historial')}><T k="previous" /></a>}{data.auditPage.page < data.auditPage.pages&&<a class="finance-pill" href={link({histPagina:data.auditPage.page+1},'#historial')}><T k="next" /></a>}</div></nav>
+    {!f.invalidRange&&!data.auditLogs.length&&<T k="noLogs" tag="p" class="admin-empty" />}
+    {!f.invalidRange&&data.auditPage.total>0&&<nav class="admin-pagination" aria-label={t('admin.audit')}><T k="range" params={{total:data.auditPage.total,page:data.auditPage.page,pages:data.auditPage.pages}} /><div>{data.auditPage.page>1&&<a class="finance-pill" href={link({histPagina:data.auditPage.page-1},'#historial')}><T k="previous" /></a>}{data.auditPage.page < data.auditPage.pages&&<a class="finance-pill" href={link({histPagina:data.auditPage.page+1},'#historial')}><T k="next" /></a>}</div></nav>}
    </section>
   </main>
   <dialog class="admin-confirm-dialog" data-admin-confirm aria-labelledby="admin-confirm-title" aria-describedby="admin-confirm-description">

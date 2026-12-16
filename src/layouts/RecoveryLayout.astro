@@ -13,7 +13,7 @@ const {title,documentTitleKey}=Astro.props;
 <BaseLayout title={title+' | Fluye'} titleKey={documentTitleKey} hidePublicHeader>
  <div class="recovery-shell" data-recovery-shell data-recovery-view="email">
   <header class="recovery-header">
-   <a href="/" class="recovery-brand-link" aria-label="Fluye"><Brand /></a>
+   <a href="/" class="recovery-brand-link"><Brand /></a>
    <nav class="recovery-preferences" aria-label={t('accessibility.preferences')} data-i18n-aria-label="accessibility.preferences">
     <LanguageSelector id="recovery-language" /><ContrastToggle />
     <button type="button" class="finance-pill recovery-theme" data-theme-toggle aria-pressed="false"><Icon name="moon"/><span data-theme-label data-i18n="layout.dark">{t('layout.dark')}</span></button>
