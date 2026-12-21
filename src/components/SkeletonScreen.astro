@@ -74,16 +74,19 @@ const rowItems = Array.from({ length: rows }, (_, i) => i);
     if (document.readyState === 'complete') return;
     const root = document.documentElement;
     const status = document.querySelector('[data-initial-loading-status]');
+    const skeleton = document.querySelector('[data-skeleton-screen]');
     let timer;
     const finish = () => {
       clearTimeout(timer);
       delete root.dataset.initialLoading;
+      if (skeleton) skeleton.hidden = true;
       document.querySelector('#finance-main')?.removeAttribute('aria-busy');
       if (status) status.textContent = '';
     };
     timer = setTimeout(() => {
       if (document.readyState === 'complete') return;
       root.dataset.initialLoading = 'true';
+      if (skeleton) skeleton.hidden = false;
       document.querySelector('#finance-main')?.setAttribute('aria-busy', 'true');
       if (status) status.textContent = root.lang.startsWith('qu') ? 'Suyaykuy?' : 'Cargando?';
     }, 150);

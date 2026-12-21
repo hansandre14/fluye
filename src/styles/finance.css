@@ -1715,9 +1715,6 @@ html[data-theme="dark"] .finance-shell[data-account-theme="profesional"] :is(.qu
 html[data-theme="dark"] .finance-shell[data-account-theme="profesional"] :is(.quick-tile.active-tile,.smart-capture-btn.is-active):hover{background:#1e40af}
 
 /* Initial document loading, including a reload over a slow connection. */
-html[data-initial-loading="true"] [data-skeleton-screen][hidden] {
-  display: block;
-}
 html[data-initial-loading="true"] [data-skeleton-content] {
   display: none;
 }
