@@ -65,3 +65,30 @@ const rowItems = Array.from({ length: rows }, (_, i) => i);
     </div>
   )}
 </div>
+
+<p class="visually-hidden" role="status" aria-live="polite" data-initial-loading-status></p>
+<script is:inline>
+  (() => {
+    // This executes before the deferred bundles: it also covers a cold 3G reload.
+    // Never prolong loading once the real window load event has completed.
+    if (document.readyState === 'complete') return;
+    const root = document.documentElement;
+    const status = document.querySelector('[data-initial-loading-status]');
+    let timer;
+    const finish = () => {
+      clearTimeout(timer);
+      delete root.dataset.initialLoading;
+      document.querySelector('#finance-main')?.removeAttribute('aria-busy');
+      if (status) status.textContent = '';
+    };
+    timer = setTimeout(() => {
+      if (document.readyState === 'complete') return;
+      root.dataset.initialLoading = 'true';
+      document.querySelector('#finance-main')?.setAttribute('aria-busy', 'true');
+      if (status) status.textContent = root.lang.startsWith('qu') ? 'Suyaykuy?' : 'Cargando?';
+    }, 150);
+    window.addEventListener('load', finish, { once: true });
+    window.addEventListener('pageshow', finish);
+    window.addEventListener('offline', finish);
+  })();
+</script>
