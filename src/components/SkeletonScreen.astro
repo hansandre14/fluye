@@ -88,7 +88,7 @@ const rowItems = Array.from({ length: rows }, (_, i) => i);
       root.dataset.initialLoading = 'true';
       if (skeleton) skeleton.hidden = false;
       document.querySelector('#finance-main')?.setAttribute('aria-busy', 'true');
-      if (status) status.textContent = root.lang.startsWith('qu') ? 'Suyaykuy?' : 'Cargando?';
+      if (status) status.textContent = root.lang.startsWith('qu') ? 'Suyaykuy...' : 'Cargando...';
     }, 150);
     window.addEventListener('load', finish, { once: true });
     window.addEventListener('pageshow', finish);
