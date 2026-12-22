@@ -45,7 +45,10 @@ const countParams = { from: offset + 1, to: offset + rows.length, total };
 const countKey = total === 1 ? 'history.countOne' : 'history.count';
 const countLabel = t(countKey, countParams);
 
-function detectMovementMethod(note = '', concept = '') {
+function detectMovementMethod(note = '', concept = '', source = '') {
+  if (source === 'voice') return { key: null, label: '🎙️ Voz', cls: 'method-voice' };
+  if (source === 'ocr') return { key: null, label: '📷 Recibo / Foto', cls: 'method-receipt' };
+  if (source === 'manual') return { key: 'history.manual', label: t('history.manual'), cls: '' };
   const text = `${note} ${concept}`.toLowerCase();
   if (text.includes('comando de voz') || text.includes('[voz]') || text.includes('dictado por voz')) {
     return { key: null, label: '🎙️ Voz', cls: 'method-voice' };
@@ -120,7 +123,7 @@ function detectMovementMethod(note = '', concept = '') {
           <td><div class="table-concept"><span class="movement-initial" aria-hidden="true">{row.concept[0].toUpperCase()}</span><div><strong>{row.concept}</strong>{row.note && <small>{row.note}</small>}</div></div></td>
           <td><span class="table-chip" data-i18n={categoryKey(row.category)}>{t(categoryKey(row.category))}</span></td>
           <td>{(() => {
-            const m = detectMovementMethod(row.note, row.concept);
+            const m = detectMovementMethod(row.note, row.concept, row.capture_source);
             return <span class:list={['table-chip', m.cls]} data-i18n={m.key || undefined}>{m.label}</span>;
           })()}</td>
           <td><span class="table-chip confirmed" data-i18n="history.confirmed">{t('history.confirmed')}</span></td>
