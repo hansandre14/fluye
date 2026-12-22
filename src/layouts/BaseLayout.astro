@@ -25,6 +25,7 @@ const t = createTranslator(locale);
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="robots" content={landing ? "index, follow" : "noindex, nofollow"} />
     {landing && <meta name="description" content="Fluye te ayuda a controlar tus ingresos, gastos y presupuestos personales y profesionales. Organiza tus finanzas de forma fácil, segura e inteligente." />}
+    {!landing && <meta name="description" content="Gestiona tus ingresos, gastos, movimientos y presupuestos personales y profesionales desde tu cuenta de Fluye." />}
     {landing && <link rel="canonical" href={new URL("/", Astro.site || Astro.url.origin)} />}<meta name="theme-color" content="#0f766e" />
     <title data-i18n={titleKey} data-i18n-params={JSON.stringify(titleParams)}>{titleKey ? t(titleKey, titleParams) : title}</title>
     <script is:inline>
