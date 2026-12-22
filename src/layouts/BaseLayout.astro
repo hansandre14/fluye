@@ -10,6 +10,7 @@ import PwaInstall from '../components/PwaInstall.astro';
 import LanguageSelector from '../components/LanguageSelector.astro';
 import { getLocale, createTranslator } from '../i18n/index.js';
 const { title, titleKey, titleParams = {}, finance = false, landing = false, hidePublicHeader = false } = Astro.props;
+const allowIndexing = landing || (finance && Astro.url.pathname === '/movimientos');
 const locale = getLocale(Astro);
 const t = createTranslator(locale);
 ---
@@ -23,7 +24,7 @@ const t = createTranslator(locale);
     <meta name="apple-mobile-web-app-title" content="Fluye" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="robots" content={landing ? "index, follow" : "noindex, nofollow"} />
+    <meta name="robots" content={allowIndexing ? "index, follow" : "noindex, nofollow"} />
     {landing && <meta name="description" content="Fluye te ayuda a controlar tus ingresos, gastos y presupuestos personales y profesionales. Organiza tus finanzas de forma fácil, segura e inteligente." />}
     {!landing && <meta name="description" content="Gestiona tus ingresos, gastos, movimientos y presupuestos personales y profesionales desde tu cuenta de Fluye." />}
     {landing && <link rel="canonical" href={new URL("/", Astro.site || Astro.url.origin)} />}<meta name="theme-color" content="#0f766e" />
