@@ -70,7 +70,7 @@ const rowItems = Array.from({ length: rows }, (_, i) => i);
 <script is:inline>
   (() => {
     // This executes before the deferred bundles: it also covers a cold 3G reload.
-    // Never prolong loading once the real window load event has completed.
+    // Reveal the ready document without waiting for unrelated images or fonts.
     if (document.readyState === 'complete') return;
     const root = document.documentElement;
     const status = document.querySelector('[data-initial-loading-status]');
@@ -90,6 +90,7 @@ const rowItems = Array.from({ length: rows }, (_, i) => i);
       document.querySelector('#finance-main')?.setAttribute('aria-busy', 'true');
       if (status) status.textContent = root.lang.startsWith('qu') ? 'Suyaykuy...' : 'Cargando...';
     }, 150);
+    document.addEventListener('DOMContentLoaded', finish, { once: true });
     window.addEventListener('load', finish, { once: true });
     window.addEventListener('pageshow', finish);
     window.addEventListener('offline', finish);
