@@ -1,5 +1,5 @@
 /* Fluye PWA v4: only public, explicitly listed resources enter Cache Storage. */
-const CACHE = 'fluye-pwa-public-v7-7cf0ad70e0bfb3ee';
+const CACHE = 'fluye-pwa-public-v7-0ba02d8298f19515';
 const PUBLIC_FILES = [
   '/offline.html', '/instalar.html', '/pwa/offline.css', '/pwa/offline.js',
   '/pwa/lite-store.js', '/pwa/offline-model.js', '/pwa/locale.js', '/manifest.webmanifest', '/icons/fluye.svg', '/icons/fluye-192.png',

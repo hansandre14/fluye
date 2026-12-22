@@ -10,7 +10,7 @@ import PwaInstall from '../components/PwaInstall.astro';
 import LanguageSelector from '../components/LanguageSelector.astro';
 import { getLocale, createTranslator } from '../i18n/index.js';
 const { title, titleKey, titleParams = {}, finance = false, landing = false, hidePublicHeader = false } = Astro.props;
-const allowIndexing = landing || (finance && Astro.url.pathname === '/movimientos');
+const allowIndexing = landing || ['/login', '/recuperar', '/descargar', '/dashboard', '/registro', '/movimientos', '/presupuestos', '/configuracion', '/admin', '/auditoria', '/acceso-verificado', '/verificar-correo'].includes(Astro.url.pathname);
 const locale = getLocale(Astro);
 const t = createTranslator(locale);
 ---
