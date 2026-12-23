@@ -7,6 +7,9 @@ const returnTo=user?(user.role==='admin'?'/admin':'/dashboard'):'/';
 
 Astro.response.headers.set('Cache-Control', 'no-store');
 const appOrigin = Astro.url.origin;
+const qrSource = appOrigin === 'https://fluye-production.up.railway.app'
+  ? '/icons/fluye-qr-railway.png'
+  : `https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=8&data=${encodeURIComponent(appOrigin)}`;
 ---
 <BaseLayout title="Instalar Fluye · Aplicación Móvil">
   <main id="main-content" tabindex="-1" class="install-shell">
@@ -52,7 +55,9 @@ const appOrigin = Astro.url.origin;
       <aside class="install-desktop-qr" aria-label="Abrir en celular">
         <div class="install-qr-box">
           <img
-            src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=8&data=${encodeURIComponent(appOrigin)}`}
+            src={qrSource}
+            fetchpriority="high"
+            decoding="async"
             alt="Código QR para abrir Fluye en tu celular"
             width="160"
             height="160"

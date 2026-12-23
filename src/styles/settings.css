@@ -34,7 +34,7 @@
   padding: var(--space-22);
   margin-top: var(--space-20);
 }
-.settings-export h3 {
+.settings-export :is(h2,h3) {
   font-family: var(--font-sans);
   font-size: var(--type-16);
 }

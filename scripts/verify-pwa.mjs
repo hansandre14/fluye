@@ -61,7 +61,7 @@ test('Navegación financiera va a red; offline devuelve página pública sin dat
 test('Actualización borra solo cachés antiguas de Fluye', async () => {
   const w = worker(); let ready;
   w.handlers.activate({ waitUntil(p) { ready = p; } }); await ready;
-  assert.deepEqual(w.deleted, ['fluye-pwa-public-v0', 'fluye-pwa-public-v2', 'fluye-pwa-public-v3']);
+  assert.deepEqual(w.deleted, ['fluye-pwa-public-v0', 'fluye-pwa-public-v2', 'fluye-pwa-public-v3', 'fluye-pwa-public-v6']);
 });
 
 test('La actualización espera confirmación y los recursos públicos conservan su versión', async () => {

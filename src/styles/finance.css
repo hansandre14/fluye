@@ -1732,3 +1732,9 @@ html[data-initial-loading="true"] [data-skeleton-content] {
     animation: none;
   }
 }
+
+/* Readable budget percentages while retaining the status bar colors. */
+.budget-critical .budget-percent { color: #b91c1c; }
+.budget-warning .budget-percent { color: #92400e; }
+html[data-theme="dark"] .budget-critical .budget-percent { color: #fda4af; }
+html[data-theme="dark"] .budget-warning .budget-percent { color: #fcd34d; }

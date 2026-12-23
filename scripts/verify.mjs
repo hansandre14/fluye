@@ -157,7 +157,14 @@ try {
   assert.ok(storedSession.expires_at - Date.now() <= 3600000);
 
   const date = today();
-  const move = (body, cookie = firstCookie) => post('/api/movimientos', { action: 'crear', returnTo: '/dashboard', ...body }, cookie);
+  const move = async (body, cookie = firstCookie) => {
+    const data = { action: 'crear', returnTo: '/dashboard', ...body };
+    if (['editar','eliminar','deshacer'].includes(data.action) && !Object.hasOwn(body,'version')) {
+      const revision = await one('SELECT version,account FROM movements WHERE id=?',[data.id]);
+      if (revision) Object.assign(data,{version:revision.version,original_account:revision.account,mutation_id:randomUUID()});
+    }
+    return post('/api/movimientos',data,cookie);
+  };
   const expense = { id: randomUUID(), account: 'personal', kind: 'gasto', amount: '63,00', concept: 'Almuerzo de prueba', category: 'Alimentación', date, note: '=1+1' };
   const income = { id: randomUUID(), account: 'personal', kind: 'ingreso', amount: '3200', concept: 'Nómina de prueba', category: 'Salario', date };
   assert.match(await (await get('/dashboard', firstCookie)).text(), /Aún no hay movimientos/);
@@ -171,6 +178,7 @@ try {
   assert.equal((await move(expense)).status, 303);
   assert.equal((await one('SELECT COUNT(*) AS n FROM movements')).n, 2, 'Reintentar el guardado no debe duplicar el movimiento.');
   assert.equal((await move({ ...expense, amount: '80' })).status, 409);
+  assert.equal((await post('/api/movimientos',{...expense,action:'editar',amount:'70'},firstCookie)).status,409,'Missing revision must not bypass conflict protection');
   const dashboard = await (await get('/dashboard', firstCookie)).text();
   assert.match(dashboard, /data-testid="available">S\/ 87\.00/);
   assert.match(dashboard, /Almuerzo de prueba/);

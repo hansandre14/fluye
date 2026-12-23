@@ -586,3 +586,13 @@ html[data-theme="dark"] .movement-initial {
   .form-row-2 { grid-template-columns: 1fr; }
   .finance-nav button { padding: 8px 8px; font-size: 12.5px; }
 }
+
+/* Keep solid action buttons readable in the dark themes. */
+html[data-theme="dark"] :is(.sync-pill, .primary-button, .quick-tile.active-tile) {
+  background: #0f766e;
+  border-color: #0f766e;
+}
+html[data-theme="dark"] .finance-shell[data-account-theme="profesional"] :is(.sync-pill, .primary-button, .quick-tile.active-tile) {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+}

@@ -61,11 +61,12 @@
       <button type="button" class="finance-pill" id="unhide-and-fetch" hidden data-ui-text>Mostrar montos y descargar copia</button>
     </div>
 
+    <main id="offline-main" tabindex="-1">
     <section class="finance-card" id="offline-unlock" hidden style="max-width:540px;margin:24px auto;padding:28px">
       <h2 data-ui-text>Desbloquea tu copia privada</h2><p data-ui-text>Introduce la clave local que elegiste al autorizar esta copia. Es diferente de la contraseña de tu cuenta.</p>
       <form id="offline-unlock-form"><label>Clave local<input type="password" name="password" autocomplete="off" minlength="10" maxlength="128" required/></label><button class="finance-pill" type="submit" data-ui-text>Desbloquear copia</button><p role="alert" id="offline-unlock-error" hidden></p></form><a href="/configuracion" data-ui-text>Autorizar o preparar una copia con conexión</a>
     </section>
-    <main id="app" hidden>
+    <div id="app" hidden>
       <!-- INICIO / RESUMEN -->
       <section id="summary" class="dashboard-grid" aria-label="Resumen">
         <div class="dashboard-column">
@@ -240,6 +241,7 @@
           <p class="empty-copy" id="history-empty" hidden data-ui-text>No hay movimientos que coincidan con tu búsqueda.</p>
         </article>
       </section>
+    </div>
     </main>
 
     <div class="finance-notice" id="offline-toast" role="status" hidden>
